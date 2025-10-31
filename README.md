@@ -1,95 +1,75 @@
-# Baby Dragon Hatchling
+# BDH-MemGPT Integration Project
 
-## **Bridging the Gap Between Transformers and the Brain**
+**Original BDH Paper**: [The Dragon Hatchling (arXiv:2509.26507)](https://doi.org/10.48550/arXiv.2509.26507)
+**Official Repo**: https://github.com/pathwaycom/bdh
+**Our Fork**: https://github.com/r3d91ll/bdh
 
-**Baby Dragon Hatchling (BDH)** is a biologically inspired large language model architecture that connects principles of deep learning with the foundations of neuroscience. Developed by researchers at [Pathway](https://pathway.com), BDH provides a theoretical and practical framework for understanding the emergence of reasoning and generalization in artificial systems.
+---
 
-This repository contains the official implementation from the paper:
-> *A. Kosowski, P. Uznański, J. Chorowski, Z. Stamirowska, M. Bartoszkiewicz.*
-> [_The Dragon Hatchling: The Missing Link between the Transformer and Models of the Brain_](https://doi.org/10.48550/arXiv.2509.26507), arXiv (2025).
+## Project Goal
 
+Combine **BDH's biological Hebbian learning** with **MemGPT's hierarchical memory** to create the first memory-augmented language model with interpretable, brain-inspired dynamics, validated using the **Temporal Conveyance Framework**.
 
-## Overview
+**Novel Contribution**: First integration of biological learning + hierarchical memory + Conveyance validation
 
-BDH represents a **scale-free, locally interacting network of neurons** capable of intrinsic reasoning dynamics. BDH scales like a Transformer on performance benchmarks—yet retains full interpretability and theoretical grounding in the fine-grained dynamics of neuron interactions.
+---
 
-**Key properties:**
+## Status: Day 1 Complete ✓
 
-- **Scale-free network topology** mimicking biological connectivity
-- **Locally interacting neuron particles** with excitatory/inhibitory dynamics
-- **Hebbian working memory** based on synaptic plasticity, displaying monosemanticity
-- **GPU-friendly state-space formulation** for efficient implementation
-- **Interpretable activations** that are sparse and positive
+### What We Built
+- ✅ BDH baseline training complete (1000 iterations, 30 minutes)
+- ✅ Instrumentation for Conveyance measurements
+- ✅ Biological learning validated: 50% → 22.7% sparsity
+- ✅ Hebbian specialization: 3.6-5% (matches paper!)
 
-BDH formalizes a bridge between **neural computation and machine-based language understanding**. It shows how **macro reasoning behavior** in large AI models emerges from **micro-level neuron dynamics**, guided by principles of graph theory and local computation.
-
-Empirically, BDH matches **GPT-2–scale Transformers** across language and translation tasks at equivalent parameter scales (10M–1B).
-
-
-***
-
-## Architecture
-
-<img src="figs/architecture.png" width="600"/>
-
-***
-
-## Relation to Transformers
-
-<img src="figs/vocab.png" width="600"/>
-
-BDH and the Transformer share attention-inspired computation; however, BDH’s graph-based architecture makes its attention **emerge naturally from neuron-level interactions**, reflecting attention as seen in biological systems.
-
-***
-
-## Scaling Laws
-
-<img src="figs/bdh_scaling.png" width="600"/>
-
-BDH follows **Transformer-like scaling laws**, maintaining parameter efficiency while achieving interpretability at any scale.
-
-***
-
-## Installation and Training
-
-```bash
-# install dependencies
-pip install -r requirements.txt
-
-# train BDH on a toy dataset
-python train.py
+### Key Results
+```
+Sparsity Evolution:
+  Overall:  50.0% → 22.7%  (-55%)
+  Layer 0:  50.0% → 19.4%  (most selective)
+  Hebbian:  25.0% → 3.6%   (highly focused!)
+  Loss:      5.66 → 1.53   (-73%)
 ```
 
-<!--For visualization and interpretability analysis, explore the example notebooks in `notebooks/`.-->
+### Artifacts
+- `results/final_model.pt` (290MB) - Trained model
+- `results/final_synapses.npz` (97MB) - Synapse matrices
+- `results/checkpoint_{200,400,600,800}/` - Training evolution
+- `TRAINING_RESULTS.md` - Complete analysis
+- `MEMGPT_BDH_DESIGN.md` - Integration architecture
 
+---
 
+## Quick Start
 
-## Learn and Discuss
+```bash
+# Setup
+cd /home/todd/olympus/models/BDH
+source venv/bin/activate
 
-- Watch the *SuperDataScience podcast* [▶️ *Dragon Hatchling: The Missing Link Between Transformers and the Brain*](https://www.youtube.com/watch?v=mfV44-mtg7c) (72 min.) featuring Adrian Kosowski in conversation with Jon Krohn, unpacking BDH’s neuron-level architecture and sparse reasoning dynamics.
+# View results
+cat results/final_sparsity.json
+cat TRAINING_RESULTS.md
 
-- Read about BDH in
-[*Forbes*](https://www.forbes.com/sites/victordey/2025/10/08/can-ai-learn-and-evolve-like-a-brain-pathways-bold-research-thinks-so/),
-[*Semafor*](https://www.semafor.com/article/10/01/2025/new-ai-research-claims-to-be-getting-closer-to-modeling-human-brain),
-[*The Turing Post*](https://www.turingpost.com/p/fod-121-300-million-to-start-a-big-promise-for-science#the-freshest-research-papers-catego),
-[*Quantum Zeitgeist*](https://quantumzeitgeist.com/palo-alto-ai-firm-pathway-unveils-post-transformer-architecture-for-autonomous-ai/),
-[*Golem*](https://www.golem.de/news/neue-ki-architektur-was-ist-baby-dragon-hatchling-2510-201047-2.html),
-and elsewhere in the media.
+# Analyze synapses (Conveyance)
+python -c "import numpy as np; s = np.load('results/final_synapses.npz'); print(s.files)"
+```
 
-- Discuss and share the BDH paper on:
-[*Hugging Face Papers*](https://huggingface.co/papers/2509.26507), 
-[*Alphaxiv*](https://alphaxiv.org/abs/2509.26507),
-and [*EmergentMind*](https://emergentmind.com/papers/2509.26507).
+---
 
-## Community Projects
+## Next Steps
 
-- [adamskrodzki/bdh](https://github.com/adamskrodzki/bdh): dynamic vocabulary, stateful attention
-- [mosure/burn_dragon_hatchling](https://github.com/mosure/burn_dragon_hatchling): Burn port
-- [severian42/bdh](https://github.com/severian42/bdh): MLX port
-- [Git-Faisal/bdh](https://github.com/Git-Faisal/bdh)
-- [GrahLnn/bdh](https://github.com/GrahLnn/bdh)
+**Day 2**: Conveyance analysis (D_eff, β) + MemGPT integration
+**Week 1**: Complete MemGPT-BDH prototype
+**Week 2**: Memory experiments (structured vs random)
+**Week 3-4**: Paper draft + arXiv submission
 
-## Acknowledgements
-We thank Andrej Karpathy for the [nanoGPT](https://github.com/karpathy/nanoGPT/) code and the tiny Shapespeare dataset used in this demonstration.
+See `MEMGPT_BDH_DESIGN.md` for complete plan.
 
-BDH research stands at the intersection of **AI architecture**, **biological learning models**, and **theoretical computer science**—an effort to map the *equations of reasoning* between artificial and biological intelligence.
+---
+
+**Documentation**:
+- `README_ORIGINAL.md` - Original BDH README
+- `MEMGPT_BDH_DESIGN.md` - Architecture plan
+- `TRAINING_RESULTS.md` - Baseline analysis
+- `DAY_1_SUMMARY.md` - Progress report

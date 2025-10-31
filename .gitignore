@@ -1,1 +1,71 @@
+# Original
 input.txt
+
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+venv/
+env/
+ENV/
+.venv
+pip-log.txt
+pip-delete-this-directory.txt
+.pytest_cache/
+
+# Training datasets (large files)
+training-datasets/
+ARC-AGI/
+
+# Model training results (large files)
+results/
+results_*/
+*.pt
+*.pth
+*.safetensors
+*.ckpt
+*.npz
+*.npy
+*.pkl
+*.pickle
+
+# Training logs
+*.log
+training_logs/
+logs/
+
+# Experiment outputs
+experiments/*.png
+experiments/*.json
+experiments/*.npy
+experiments/*.npz
+
+# Keep small metadata files in experiments
+!experiments/README.md
+!experiments/.gitkeep
+
+# Large visualizations
+*.png
+*.jpg
+*.jpeg
+*.gif
+
+# Keep small documentation images if needed
+!docs/**/*.png
+!docs/**/*.jpg
+
+# Jupyter notebooks checkpoints
+.ipynb_checkpoints/
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# OS
+.DS_Store
+Thumbs.db
