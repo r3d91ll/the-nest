@@ -19,9 +19,11 @@ pip-delete-this-directory.txt
 training-datasets/
 ARC-AGI/
 
-# Model training results (large files)
-results/
-results_*/
+# Experiment models and results (large files)
+experiments/*/models/
+experiments/*/results/
+
+# Model files
 *.pt
 *.pth
 *.safetensors
@@ -36,25 +38,9 @@ results_*/
 training_logs/
 logs/
 
-# Experiment outputs
-experiments/*.png
-experiments/*.json
-experiments/*.npy
-experiments/*.npz
-
-# Keep small metadata files in experiments
-!experiments/README.md
-!experiments/.gitkeep
-
-# Large visualizations
-*.png
-*.jpg
-*.jpeg
-*.gif
-
-# Keep small documentation images if needed
-!docs/**/*.png
-!docs/**/*.jpg
+# Keep experiment code and documentation
+!experiments/*/code/**
+!experiments/*/README.md
 
 # Jupyter notebooks checkpoints
 .ipynb_checkpoints/
