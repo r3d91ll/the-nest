@@ -22,7 +22,7 @@ import numpy as np
 import torch
 import torch.nn as nn
 
-from bdh_instrumented import InstrumentedBDH, BDHConfig
+from src.models.bdh_instrumented import InstrumentedBDH, BDHConfig
 
 device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
 dtype = "bfloat16" if torch.cuda.is_available() and torch.cuda.is_bf16_supported() else "float16"

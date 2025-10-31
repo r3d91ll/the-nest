@@ -1,75 +1,125 @@
-# BDH-MemGPT Integration Project
+# BDH (Baby Dragon Hatchling)
 
 **Original BDH Paper**: [The Dragon Hatchling (arXiv:2509.26507)](https://doi.org/10.48550/arXiv.2509.26507)
-**Official Repo**: https://github.com/pathwaycom/bdh
-**Our Fork**: https://github.com/r3d91ll/bdh
+
+Post-transformer neural network architecture with Hebbian learning, designed to study layer specialization and task complexity correspondence.
 
 ---
 
-## Project Goal
+## Research Focus
 
-Combine **BDH's biological Hebbian learning** with **MemGPT's hierarchical memory** to create the first memory-augmented language model with interpretable, brain-inspired dynamics, validated using the **Temporal Conveyance Framework**.
+This repository contains experimental code for validating the **Task Complexity-Layer Specialization Hypothesis**: that different task complexities activate different layers in predictable patterns.
 
-**Novel Contribution**: First integration of biological learning + hierarchical memory + Conveyance validation
+**Current Status**: Hypothesis under revision after testing 3 datasets (Shakespeare, ARC, GSM8K).
 
 ---
 
-## Status: Day 1 Complete ✓
+## Repository Structure
 
-### What We Built
-- ✅ BDH baseline training complete (1000 iterations, 30 minutes)
-- ✅ Instrumentation for Conveyance measurements
-- ✅ Biological learning validated: 50% → 22.7% sparsity
-- ✅ Hebbian specialization: 3.6-5% (matches paper!)
-
-### Key Results
 ```
-Sparsity Evolution:
-  Overall:  50.0% → 22.7%  (-55%)
-  Layer 0:  50.0% → 19.4%  (most selective)
-  Hebbian:  25.0% → 3.6%   (highly focused!)
-  Loss:      5.66 → 1.53   (-73%)
+BDH/
+├── docs/                        # Documentation
+│   ├── hypothesis/              # Core hypothesis documentation
+│   ├── results/                 # Analysis results and comparisons
+│   ├── daily-logs/              # Progress logs
+│   └── archive/                 # Older/superseded documents
+├── src/                         # Source code
+│   ├── models/                  # Model architectures
+│   ├── training/                # Training scripts
+│   ├── analysis/                # Analysis scripts
+│   ├── data_prep/               # Dataset preparation
+│   └── experiments/             # Experimental analysis code
+├── scripts/                     # Utility scripts
+├── tests/                       # Test files
+├── experiments/                 # Experiment outputs (analysis docs)
+├── training-datasets/           # (gitignored) Training data
+├── results*/                    # (gitignored) Training results
+└── venv/                        # (gitignored) Python environment
 ```
-
-### Artifacts
-- `results/final_model.pt` (290MB) - Trained model
-- `results/final_synapses.npz` (97MB) - Synapse matrices
-- `results/checkpoint_{200,400,600,800}/` - Training evolution
-- `TRAINING_RESULTS.md` - Complete analysis
-- `MEMGPT_BDH_DESIGN.md` - Integration architecture
 
 ---
 
 ## Quick Start
 
+### Setup
+
 ```bash
-# Setup
-cd /home/todd/olympus/models/BDH
+# Create virtual environment
+python -m venv venv
 source venv/bin/activate
 
-# View results
-cat results/final_sparsity.json
-cat TRAINING_RESULTS.md
+# Install dependencies
+pip install torch numpy matplotlib scikit-learn requests
 
-# Analyze synapses (Conveyance)
-python -c "import numpy as np; s = np.load('results/final_synapses.npz'); print(s.files)"
+# Set PYTHONPATH to repository root
+export PYTHONPATH="${PYTHONPATH}:$(pwd)"
 ```
+
+### Running Experiments
+
+All scripts should be run from the repository root:
+
+```bash
+# 1. Prepare datasets
+python src/data_prep/prepare_gsm8k_dataset.py
+python src/data_prep/prepare_arc_dataset.py
+
+# 2. Train models
+python src/training/train_instrumented.py      # Shakespeare
+python src/training/train_instrumented_arc.py  # ARC
+python src/training/train_gsm8k.py             # GSM8K
+
+# 3. Analyze layer patterns
+python src/analysis/analyze_arc_layers.py
+python src/analysis/analyze_gsm8k_layers.py
+```
+
+---
+
+## Key Findings
+
+### Three-Dataset Comparison
+
+| Dataset | Strongest Layer | Max Activation | Task Type |
+|---------|----------------|----------------|-----------|
+| **GSM8K** | **Layer 0** | **89.3** | Mathematical word problems |
+| **Shakespeare** | **Layer 1** | **90.0** | Natural language syntax |
+| **ARC** | **Layer 5** | **120.1** | Abstract spatial reasoning |
+
+**Critical Discovery**: Layer activation does NOT follow a simple complexity → depth mapping. GSM8K's Layer 0 dominance suggests it may represent foundational mathematical primitives rather than "simple" processing.
+
+**Hypothesis Status**:
+- ✅ H1 Validated: Layer-specific feature emergence confirmed
+- ⚠️ H2 Partial: Task-layer correspondence exists but NOT linear
+- ✅ H3 Validated: Domain-specific patterns (no universal features)
+
+See `docs/results/HYPOTHESIS_VALIDATION_RESULTS.md` for full analysis.
 
 ---
 
 ## Next Steps
 
-**Day 2**: Conveyance analysis (D_eff, β) + MemGPT integration
-**Week 1**: Complete MemGPT-BDH prototype
-**Week 2**: Memory experiments (structured vs random)
-**Week 3-4**: Paper draft + arXiv submission
+**Ongoing Research**: Testing if Layer 0 represents **foundational math primitives**:
 
-See `MEMGPT_BDH_DESIGN.md` for complete plan.
+1. ✅ Generated simple arithmetic benchmark (10,000 expressions)
+2. ⏳ Train BDH on pure arithmetic
+3. ⏳ Compare activation to GSM8K
+4. ⏳ Validate revised hypothesis
+
+See `docs/hypothesis/FOUNDATIONAL_MATH_BENCHMARK_PLAN.md` for details.
 
 ---
 
-**Documentation**:
-- `README_ORIGINAL.md` - Original BDH README
-- `MEMGPT_BDH_DESIGN.md` - Architecture plan
-- `TRAINING_RESULTS.md` - Baseline analysis
-- `DAY_1_SUMMARY.md` - Progress report
+## Model Architecture
+
+**BDH**: Post-transformer architecture with Hebbian learning
+
+- 6 layers, 256 dimensions, 4 attention heads
+- Hebbian synapse strengthening: `xy_sparse = x_sparse * y_sparse`
+- Byte-level encoding (vocab_size=256)
+- Total parameters: ~25M
+
+---
+
+**Status**: Active research (October 2025)
+**Last Updated**: 2025-10-31

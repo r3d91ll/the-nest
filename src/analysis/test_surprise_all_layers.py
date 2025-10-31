@@ -30,7 +30,7 @@ from pathlib import Path
 from scipy.stats import pearsonr, spearmanr, ttest_ind
 from collections import defaultdict
 
-from bdh_instrumented import InstrumentedBDH, BDHConfig
+from src.models.bdh_instrumented import InstrumentedBDH, BDHConfig
 
 # Configuration
 device = torch.device("cuda" if torch.cuda.is_available() else "cpu")

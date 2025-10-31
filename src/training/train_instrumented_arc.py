@@ -19,7 +19,7 @@ import torch
 import torch.nn as nn
 import torch.nn.functional as F
 
-from bdh_instrumented import InstrumentedBDH, BDHConfig
+from src.models.bdh_instrumented import InstrumentedBDH, BDHConfig
 
 device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
 dtype = (

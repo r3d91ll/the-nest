@@ -38,7 +38,7 @@ from scipy.stats import pearsonr, spearmanr
 import sys
 sys.path.insert(0, str(Path(__file__).parent.parent))
 
-from bdh_instrumented import InstrumentedBDH, BDHConfig
+from src.models.bdh_instrumented import InstrumentedBDH, BDHConfig
 from train_instrumented import get_batch
 
 # Paths

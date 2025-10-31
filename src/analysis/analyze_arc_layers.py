@@ -12,7 +12,7 @@ from pathlib import Path
 from collections import defaultdict
 import matplotlib.pyplot as plt
 
-from bdh_instrumented import InstrumentedBDH, BDHConfig
+from src.models.bdh_instrumented import InstrumentedBDH, BDHConfig
 
 # Paths
 RESULTS_DIR = Path("results_arc")
