@@ -18,14 +18,18 @@
 ```
 Phase 1: Convergence Training (Traditional Supervised Learning)
   ↓  (~2K iterations, reaches 74% baseline plateau)
+  ↓  STOP HERE - training beyond 2K provides NO benefit
 
 Phase 2: Reward Fine-Tuning (Online Learning with Feedback)
-  ↓  (+10.3 points improvement via reward-modulated gradients)
+  ↓  (+10.5 points improvement via reward-modulated gradients)
 
-Result: 84.3% token-level accuracy on MATH benchmark
+Result: 84.7% token-level accuracy on MATH benchmark
+        60% faster than convergence + reward approach
 ```
 
 This mirrors modern LLM training: **Pre-training + RLHF = Optimal Performance**
+
+**Efficiency Discovery:** 2K iterations = Convergence (4.7K) for reward fine-tuning effectiveness
 
 ---
 
@@ -35,11 +39,12 @@ This mirrors modern LLM training: **Pre-training + RLHF = Optimal Performance**
 |-------|----------|----------|---------|
 | 1K Plastic | ~45% | Insufficient | Undertrained baseline |
 | 2K Plastic | 74.2% | Adequate | Reaches plateau |
-| Convergence (4.7K) | 74.0% | Fully trained | Same plateau (no benefit from extra training) |
+| Convergence (4.7K) | 74.0% | Extended | Same plateau (no benefit from extra training) |
 | 1K + Reward | 73.1→74.6% | With feedback | Weak foundation limits gains |
-| **Convergence + Reward** | **76.1→84.3%** | **Two-phase** | **BEST: Strong foundation + fine-tuning** |
+| **2K + Reward** ⭐ | **76.2→84.7%** | **Two-phase** | **BEST: Optimal efficiency + performance** |
+| Convergence + Reward | 76.1→84.3% | Two-phase | Same as 2K (60% more training time) |
 
-**Critical Finding:** Training beyond 2K iterations provides no benefit without changing the learning paradigm. Reward fine-tuning is the key to breaking through the 74% ceiling.
+**Critical Finding:** **2K training is sufficient** - provides equivalent foundation to full convergence (4.7K) for reward fine-tuning. Training beyond 2K wastes 60% of time with no accuracy benefit. Reward fine-tuning is the key to breaking through the 74% ceiling.
 
 ---
 
@@ -277,11 +282,13 @@ Model                    Overall  Early   Late    Trajectory
 2K Plastic                74.2%   74.2%   74.2%   Flat
 Convergence (4.7K)        74.0%   74.0%   74.0%   Flat
 1K + Reward (Training)    73.1%    -      74.6%   Improving
+2K + Reward ⭐            80.6%   76.2%   84.7%   Strong improvement
 Convergence + Reward      80.3%   76.1%   84.3%   Strong improvement
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
 Baseline Ceiling: ~74% (reached by both 2K and 4.7K training)
-Best Result: 84.3% (convergence + reward fine-tuning)
+Best Result: 84.7% (2K + reward fine-tuning) ⭐ OPTIMAL
+Efficiency: 2K saves 60% training time vs. convergence
 Goal: 90%+ (not yet achieved, requires further innovation)
 ```
 

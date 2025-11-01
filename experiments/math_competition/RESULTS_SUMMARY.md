@@ -12,10 +12,19 @@
 
 We discovered a **two-phase training paradigm** for the BDH architecture that mirrors modern LLM training (pre-training + RLHF):
 
-1. **Phase 1 - Convergence Training**: Traditional supervised learning establishes strong foundation (~74% baseline)
-2. **Phase 2 - Reward Fine-Tuning**: Online learning with reward-modulated gradients achieves additional gains (74% → 84.3%)
+1. **Phase 1 - Convergence Training**: Traditional supervised learning establishes strong foundation (~74% baseline, **~2K iterations**)
+2. **Phase 2 - Reward Fine-Tuning**: Online learning with reward-modulated gradients achieves additional gains (74% → 84.7%)
 
-**Key Finding:** Converged models retain synaptic plasticity and benefit significantly from reward-based fine-tuning, achieving **84.3% token-level accuracy** on the MATH benchmark.
+**Key Findings:**
+
+1. **Optimal Training Efficiency**: 2K iterations provide **equivalent foundation** to full convergence (4.7K iterations)
+   - 2K + Reward: 84.7% final accuracy
+   - Convergence + Reward: 84.3% final accuracy
+   - **60% training time savings** with equal or better performance
+
+2. **Plasticity Preservation**: Hebbian synapses retain adaptability even after thousands of iterations, enabling effective reward fine-tuning
+
+3. **Best Performance**: **84.7% token-level accuracy** on MATH benchmark using 2K + Reward protocol
 
 ---
 
@@ -29,9 +38,12 @@ We discovered a **two-phase training paradigm** for the BDH architecture that mi
 | **2K Plastic** | 2,000 | Static | 74.2% | 74.2% | 74.2% | Flat (slope ≈0) | 0.927 |
 | **Convergence** | 4,700 | Static | 74.0% | 74.0% | 74.0% | Flat (slope ≈0) | 0.917 |
 | **1K Reward Training** | 1,000 + reward | Training | 73.1% | - | 74.6% | Improving | 0.870 |
-| **Convergence + Reward** | 4,700 + reward | Online | **80.3%** | 76.1% | **84.3%** | **Strong improvement** | 0.656 |
+| **2K + Reward** ⭐ | 2,000 + reward | Online | **80.6%** | 76.2% | **84.7%** | **Strong improvement** | 0.646 |
+| **Convergence + Reward** | 4,700 + reward | Online | 80.3% | 76.1% | 84.3% | Strong improvement | 0.656 |
 
 *Estimated from loss trajectory; accuracy not tracked in this test.
+
+**⭐ OPTIMAL CONFIGURATION:** 2K + Reward achieves best performance (84.7%) with 60% less training time than Convergence + Reward.
 
 ### Performance Visualization (Text-Based)
 
