@@ -66,4 +66,5 @@ experiments/unified_analysis/unified_layer_analysis.json
 
 experiments/reasoning_engine/code/__pycache__/*
 experiments/reasoning_engine/runs/balanced_*
-
+experiments/phase1_text_enrichment/data/*
+experiments/phase1_text_enrichment/*.jsonl
