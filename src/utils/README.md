@@ -1,0 +1,106 @@
+# BDH Utilities
+
+Centralized utilities for the BDH (Baby Dragon Hatchling) project.
+
+## Overview
+
+This package contains reusable utilities that can be imported by experiments, training scripts, and other parts of the BDH application.
+
+## Location
+
+```
+/home/todd/olympus/models/BDH/src/utils/
+```
+
+## Contents
+
+### experiment_utils.py
+
+Core experiment utilities for training scripts:
+
+**Clean-Start Pattern:**
+- `add_clean_start_argument()` - Add --clean-start flag to argparse
+- `clean_experiment_artifacts()` - Remove checkpoints, metrics, configs
+- `check_existing_checkpoints()` - Warn about existing checkpoints
+- `handle_clean_start()` - Main convenience function
+
+**README Generation:**
+- `generate_experiment_readme()` - Auto-generate comprehensive README.md
+- `update_readme_section()` - Update specific sections during training
+- `_calculate_model_params()` - Auto-calculate transformer parameters
+- `_format_param_count()` - Human-readable format (e.g., "403.2M")
+- `_format_curriculum()` - Format curriculum as markdown
+
+### Example Files
+
+- `EXAMPLE_clean_start_usage.py` - Examples for clean-start utilities
+- `EXAMPLE_readme_generation.py` - Examples for README auto-generation
+
+## Usage
+
+### From Experiment Scripts
+
+```python
+# Import from centralized location
+from src.utils import (
+    add_clean_start_argument,
+    handle_clean_start,
+    generate_experiment_readme
+)
+
+# Setup argparse
+parser = argparse.ArgumentParser()
+add_clean_start_argument(parser)
+args = parser.parse_args()
+
+# Handle clean-start
+OUTPUT_DIR = Path("runs/my_experiment")
+OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
+handle_clean_start(OUTPUT_DIR, args.clean_start)
+
+# Generate README
+generate_experiment_readme(
+    output_dir=OUTPUT_DIR,
+    config=config,
+    experiment_name="My Experiment",
+    hypothesis="Testing hypothesis..."
+)
+```
+
+### From Other Modules
+
+The utilities can be imported from any Python script in the BDH project:
+
+```python
+from src.utils import generate_experiment_readme, clean_experiment_artifacts
+```
+
+## Benefits
+
+1. **Code Reusability**: No duplication across experiments
+2. **Consistency**: Same patterns everywhere
+3. **Maintainability**: Single source of truth for common operations
+4. **Documentation**: Auto-generated READMEs ensure consistent documentation
+
+## Adding New Utilities
+
+To add new shared utilities:
+
+1. Add your function to `experiment_utils.py` (or create a new module)
+2. Add imports to `__init__.py`
+3. Update `__all__` export list
+4. Create example usage file if complex
+5. Update this README
+
+## Migration from Local Copies
+
+If you have local copies of these utilities in experiment directories:
+
+1. Remove local copies
+2. Update imports to use `from src.utils import ...`
+3. Verify functionality with your experiment
+
+## See Also
+
+- `EXAMPLE_clean_start_usage.py` - Detailed clean-start examples
+- `EXAMPLE_readme_generation.py` - Detailed README generation examples
