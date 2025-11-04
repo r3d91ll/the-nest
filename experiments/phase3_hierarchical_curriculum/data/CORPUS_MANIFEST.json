@@ -1,0 +1,171 @@
+{
+  "generated_at": "2025-11-04 02:20:19",
+  "gutendex_api": "https://gutendex.com/books",
+  "rate_limit_seconds": 2.0,
+  "sections": {
+    "base_corpus": {
+      "total_requested": 20,
+      "successfully_downloaded": 20,
+      "books": [
+        {
+          "title": "Pride and Prejudice",
+          "author": "Austen, Jane",
+          "gutenberg_id": 1342,
+          "filename": "Pride_and_Prejudice_1342.txt",
+          "status": "downloaded",
+          "url": null
+        },
+        {
+          "title": "The Adventures of Sherlock Holmes",
+          "author": "Doyle, Arthur Conan",
+          "gutenberg_id": 1661,
+          "filename": "The_Adventures_of_Sherlock_Holmes_1661.txt",
+          "status": "downloaded",
+          "url": null
+        },
+        {
+          "title": "Frankenstein; Or, The Modern Prometheus",
+          "author": "Shelley, Mary Wollstonecraft",
+          "gutenberg_id": 84,
+          "filename": "Frankenstein_84.txt",
+          "status": "downloaded",
+          "url": null
+        },
+        {
+          "title": "A Tale of Two Cities",
+          "author": "Dickens, Charles",
+          "gutenberg_id": 98,
+          "filename": "A_Tale_of_Two_Cities_98.txt",
+          "status": "already_exists"
+        },
+        {
+          "title": "Moby Dick; Or, The Whale",
+          "author": "Melville, Herman",
+          "gutenberg_id": 2701,
+          "filename": "Moby_Dick_2701.txt",
+          "status": "downloaded",
+          "url": null
+        },
+        {
+          "title": "The Great Gatsby",
+          "author": "Fitzgerald, F. Scott (Francis Scott)",
+          "gutenberg_id": 64317,
+          "filename": "The_Great_Gatsby_64317.txt",
+          "status": "downloaded",
+          "url": null
+        },
+        {
+          "title": "Alice's Adventures in Wonderland",
+          "author": "Carroll, Lewis",
+          "gutenberg_id": 11,
+          "filename": "Alice_s_Adventures_in_Wonderland_11.txt",
+          "status": "downloaded",
+          "url": null
+        },
+        {
+          "title": "The Picture of Dorian Gray",
+          "author": "Wilde, Oscar",
+          "gutenberg_id": 174,
+          "filename": "The_Picture_of_Dorian_Gray_174.txt",
+          "status": "downloaded",
+          "url": null
+        },
+        {
+          "title": "The Republic",
+          "author": "Plato",
+          "gutenberg_id": 1497,
+          "filename": "The_Republic_1497.txt",
+          "status": "downloaded",
+          "url": null
+        },
+        {
+          "title": "Meditations",
+          "author": "Marcus Aurelius, Emperor of Rome",
+          "gutenberg_id": 2680,
+          "filename": "Meditations_2680.txt",
+          "status": "downloaded",
+          "url": null
+        },
+        {
+          "title": "Beyond Good and Evil",
+          "author": "Nietzsche, Friedrich Wilhelm",
+          "gutenberg_id": 4363,
+          "filename": "Beyond_Good_and_Evil_4363.txt",
+          "status": "downloaded",
+          "url": null
+        },
+        {
+          "title": "The Prince",
+          "author": "Machiavelli, Niccol\u00f2",
+          "gutenberg_id": 1232,
+          "filename": "The_Prince_1232.txt",
+          "status": "downloaded",
+          "url": null
+        },
+        {
+          "title": "On the Origin of Species By Means of Natural Selection: Or, the Preservation of Favoured Races in the Struggle for Life",
+          "author": "Darwin, Charles",
+          "gutenberg_id": 1228,
+          "filename": "On_the_Origin_of_Species_1228.txt",
+          "status": "downloaded",
+          "url": null
+        },
+        {
+          "title": "The Problems of Philosophy",
+          "author": "Russell, Bertrand",
+          "gutenberg_id": 5827,
+          "filename": "The_Problems_of_Philosophy_5827.txt",
+          "status": "downloaded",
+          "url": null
+        },
+        {
+          "title": "Relativity: The Special and General Theory",
+          "author": "Einstein, Albert",
+          "gutenberg_id": 30155,
+          "filename": "Relativity__The_Special_and_General_Theory_30155.txt",
+          "status": "downloaded",
+          "url": null
+        },
+        {
+          "title": "The Federalist Papers",
+          "author": "Hamilton, Alexander, Jay, John, Madison, James",
+          "gutenberg_id": 1404,
+          "filename": "The_Federalist_Papers_1404.txt",
+          "status": "downloaded",
+          "url": null
+        },
+        {
+          "title": "Democracy in America \u2014 Volume 1",
+          "author": "Tocqueville, Alexis de",
+          "gutenberg_id": 815,
+          "filename": "Democracy_in_America_815.txt",
+          "status": "downloaded",
+          "url": null
+        },
+        {
+          "title": "Common Sense",
+          "author": "Paine, Thomas",
+          "gutenberg_id": 147,
+          "filename": "Common_Sense_147.txt",
+          "status": "already_exists"
+        },
+        {
+          "title": "The Elements of Style",
+          "author": "Strunk, William",
+          "gutenberg_id": 37134,
+          "filename": "The_Elements_of_Style_37134.txt",
+          "status": "downloaded",
+          "url": null
+        },
+        {
+          "title": "A Short History of English Agriculture",
+          "author": "Curtler, W. H. R. (William Henry Ricketts)",
+          "gutenberg_id": 16594,
+          "filename": "A_Short_History_of_Nearly_Everything_16594.txt",
+          "status": "downloaded",
+          "url": null
+        }
+      ]
+    }
+  }
+}

@@ -3,7 +3,11 @@
 -- ============================================================================
 --
 -- This schema stores 10,000 pre-training iterations with:
--- 1. Counting primitive (character order + repetition tracking)
+-- 1. BIOMIMETIC ARITHMETIC PRIMITIVE (how animals learn to count)
+--    - Character occurrence counting in text
+--    - 4 operations cycle: ×, -, +, ÷ (every 4 iterations)
+--    - Accumulated count (N) persists across iterations
+--    - Edge cases embraced: negatives, overflow, division by zero
 -- 2. Hierarchical structure (characters → syllables → words → ... → documents)
 -- 3. Specialization tracking (base corpus vs domain-specific bursts)
 -- 4. Pedagogy metadata
@@ -12,6 +16,7 @@
 -- Access: Near-file-system speed with full SQL query capability
 --
 -- Created: 2025-11-04
+-- Updated: 2025-11-04 (Added arithmetic primitive)
 -- ============================================================================
 
 -- Drop existing tables (for clean schema updates)
@@ -64,7 +69,25 @@ CREATE TABLE iterations (
     iteration_id SERIAL PRIMARY KEY,
     iteration_number INTEGER NOT NULL UNIQUE,  -- 1-10,000
 
-    -- Counting Primitive (Layer 0 teaching mechanism)
+    -- BIOMIMETIC ARITHMETIC PRIMITIVE (how animals learn to count)
+    -- Operation cycles every 4 iterations: multiply, subtract, add, divide
+    operation_type TEXT NOT NULL CHECK (operation_type IN ('multiply', 'subtract', 'add', 'divide')),
+
+    -- Tracked character for this iteration (which char we're counting occurrences of)
+    tracked_char_byte INTEGER NOT NULL CHECK (tracked_char_byte >= 0 AND tracked_char_byte <= 255),
+
+    -- Arithmetic state
+    accumulated_count INTEGER NOT NULL,      -- N at START of iteration (persists across iterations)
+    char_occurrence_count INTEGER NOT NULL,  -- How many times tracked_char appeared in text
+    operation_result INTEGER NOT NULL,       -- N AFTER operation (becomes next iteration's accumulated_count)
+
+    -- Edge case handling
+    had_overflow BOOLEAN NOT NULL DEFAULT FALSE,    -- Multiplication exceeded bounds
+    went_negative BOOLEAN NOT NULL DEFAULT FALSE,   -- Subtraction went below zero
+    division_floor INTEGER,                         -- Result of integer division (if applicable)
+    recovery_action TEXT,                           -- How we recovered from edge case (e.g., "+1 to avoid zero")
+
+    -- Counting Primitive (LEGACY - kept for compatibility)
     char_start_offset INTEGER NOT NULL,  -- 0-9 (cycles every 10 iterations)
     repetition_count INTEGER NOT NULL,   -- 1-10,000 (monotonically increasing)
 
@@ -78,15 +101,22 @@ CREATE TABLE iterations (
     -- Metadata
     created_at TIMESTAMP NOT NULL DEFAULT NOW(),
 
-    -- Indexes for fast retrieval
+    -- Constraints
     CHECK (iteration_number >= 1 AND iteration_number <= 10000),
     CHECK (char_start_offset >= 0 AND char_start_offset <= 9),
-    CHECK (repetition_count = iteration_number)  -- Ensure consistency
+    CHECK (repetition_count = iteration_number),  -- Legacy consistency
+    CHECK (operation_type = CASE (iteration_number - 1) % 4
+        WHEN 0 THEN 'multiply'
+        WHEN 1 THEN 'subtract'
+        WHEN 2 THEN 'add'
+        WHEN 3 THEN 'divide'
+    END)  -- Enforce operation cycling
 );
 
 CREATE INDEX idx_iterations_number ON iterations(iteration_number);
 CREATE INDEX idx_iterations_specialization ON iterations(specialization_id);
 CREATE INDEX idx_iterations_base_corpus ON iterations(is_base_corpus);
+CREATE INDEX idx_iterations_operation ON iterations(operation_type);
 
 -- ============================================================================
 -- Level 1: Characters (256 primitives per iteration)
@@ -115,6 +145,12 @@ CREATE INDEX idx_chars_byte ON iteration_characters(char_byte);
 -- ============================================================================
 -- Level 2: Syllables
 -- ============================================================================
+--
+-- CRITICAL: First syllable (position 0) is the ARITHMETIC OPERATION MARKER
+-- Examples: "×3" (multiply by 3), "-2" (subtract 2), "+5" (add 5), "÷2" (divide by 2)
+-- This teaches the model the relationship between operation symbol and arithmetic result
+--
+-- Remaining syllables are extracted from vocabulary as normal
 
 CREATE TABLE iteration_syllables (
     id SERIAL PRIMARY KEY,
@@ -122,10 +158,13 @@ CREATE TABLE iteration_syllables (
 
     -- Syllable data
     syllable TEXT NOT NULL,
-    syllable_position INTEGER NOT NULL,  -- Position in this iteration's syllable list
+    syllable_position INTEGER NOT NULL,  -- Position in this iteration's syllable list (0 = operation marker)
+
+    -- Arithmetic operation marker (only for position 0)
+    is_operation_marker BOOLEAN NOT NULL DEFAULT FALSE,  -- TRUE if this is the first syllable
 
     -- Source tracking
-    from_word TEXT,  -- Which word this syllable came from
+    from_word TEXT,  -- Which word this syllable came from (NULL for operation marker)
 
     -- Metadata
     CHECK (length(syllable) >= 1)
