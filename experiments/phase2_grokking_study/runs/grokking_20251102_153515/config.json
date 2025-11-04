@@ -1,0 +1,53 @@
+{
+  "experiment": "phase2_grokking_study",
+  "hypothesis": "Extended training with uniform curriculum sampling induces grokking",
+  "research_question": "Does consistent data distribution allow phase transition from memorization to generalization?",
+  "training_approach": "Unified 6-level dataset, uniform sampling throughout training",
+  "grokking_detection": "5 criteria with automatic stopping (\u22653/5)",
+  "batch_size": 1,
+  "block_size": 256,
+  "learning_rate": 0.001,
+  "max_iters": 1000000,
+  "device": "cuda:1",
+  "model": {
+    "n_embd": 1024,
+    "n_layer": 16,
+    "n_head": 16,
+    "vocab_size": 256,
+    "n_params": 403177472
+  },
+  "curriculum_weights": [
+    0.17,
+    0.17,
+    0.17,
+    0.17,
+    0.16,
+    0.16
+  ],
+  "grokking_thresholds": {
+    "gap_threshold": 0.05,
+    "drop_threshold": 0.3,
+    "stability_threshold": 0.02,
+    "transfer_improvement": 0.15
+  },
+  "datasets": {
+    "current_weights": [
+      0.17,
+      0.17,
+      0.17,
+      0.17,
+      0.16,
+      0.16
+    ],
+    "level_sizes": {
+      "0": 10000,
+      "1": 15000,
+      "2": 5000,
+      "3": 5000,
+      "4": 5000,
+      "5": 5000
+    },
+    "total_samples": 45000,
+    "split": "train"
+  }
+}

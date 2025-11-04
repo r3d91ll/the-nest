@@ -1,0 +1,718 @@
+"""
+Experiment Detail Page
+
+3-tab view for each experiment:
+1. Documentation - README.md rendering
+2. Live Monitor - Real-time or historical metrics
+3. Model Card - Architecture, datasets, lineage
+"""
+
+from pathlib import Path
+import json
+from typing import Optional, Dict, List
+
+import dash
+from dash import html, callback, Input, Output, dcc, State
+import dash_bootstrap_components as dbc
+from dash.exceptions import PreventUpdate
+import plotly.graph_objects as go
+from plotly.subplots import make_subplots
+
+# Import checkpoint analyzer
+import sys
+from pathlib import Path as PathlibPath
+sys.path.insert(0, str(PathlibPath(__file__).parent.parent))
+from components.checkpoint_analyzer import CheckpointAnalyzer
+
+# Register this page with path parameter
+dash.register_page(__name__, path_template='/experiment/<experiment_name>', title='Experiment Detail')
+
+# Paths
+BDH_ROOT = Path(__file__).parent.parent.parent.parent.parent
+EXPERIMENTS_DIR = BDH_ROOT / "experiments"
+
+
+def load_readme(experiment_path: Path) -> Optional[str]:
+    """Load README.md from experiment directory."""
+    readme_path = experiment_path / "README.md"
+    if readme_path.exists():
+        try:
+            with open(readme_path, 'r', encoding='utf-8') as f:
+                return f.read()
+        except Exception as e:
+            return f"Error loading README: {e}"
+    return None
+
+
+def load_config(run_path: Path) -> Optional[Dict]:
+    """Load config.json from run directory."""
+    config_path = run_path / "config.json"
+    if config_path.exists():
+        try:
+            with open(config_path, 'r') as f:
+                return json.load(f)
+        except Exception as e:
+            return None
+    return None
+
+
+def get_latest_run(experiment_path: Path) -> Optional[Path]:
+    """Get the most recent run directory."""
+    runs_dir = experiment_path / "runs"
+    if not runs_dir.exists():
+        return None
+
+    runs = sorted([d for d in runs_dir.iterdir() if d.is_dir()], reverse=True)
+    return runs[0] if runs else None
+
+
+def get_experiment_metadata(experiment_path: Path) -> Dict:
+    """Extract experiment metadata."""
+    metadata = {
+        'name': experiment_path.name,
+        'path': experiment_path,
+        'has_readme': (experiment_path / "README.md").exists(),
+        'runs': [],
+        'latest_run': None,
+        'config': None,
+        'status': 'DESIGN_ONLY'
+    }
+
+    latest_run = get_latest_run(experiment_path)
+    if latest_run:
+        metadata['latest_run'] = latest_run
+        metadata['config'] = load_config(latest_run)
+        metadata['status'] = 'COMPLETED'
+
+        # Check if running
+        metrics_file = latest_run / "metrics.jsonl"
+        if metrics_file.exists():
+            import time
+            mtime = metrics_file.stat().st_mtime
+            age_seconds = time.time() - mtime
+            if age_seconds < 300:  # 5 minutes
+                metadata['status'] = 'RUNNING'
+
+    runs_dir = experiment_path / "runs"
+    if runs_dir.exists():
+        metadata['runs'] = [d.name for d in sorted(runs_dir.iterdir(), reverse=True) if d.is_dir()]
+
+    return metadata
+
+
+def create_documentation_tab(experiment_path: Path) -> html.Div:
+    """Create the Documentation tab content."""
+    readme_content = load_readme(experiment_path)
+
+    if not readme_content:
+        return dbc.Alert([
+            html.H5("No Documentation Found", className="alert-heading"),
+            html.P("This experiment does not have a README.md file yet."),
+            html.Hr(),
+            html.P("Create a README.md in the experiment directory to document the hypothesis, methodology, and expected outcomes.")
+        ], color="warning")
+
+    return html.Div([
+        dbc.Card([
+            dbc.CardBody([
+                dcc.Markdown(
+                    readme_content,
+                    className="markdown-body",
+                    style={
+                        'maxHeight': '800px',
+                        'overflowY': 'auto',
+                        'padding': '20px'
+                    }
+                )
+            ])
+        ])
+    ])
+
+
+def load_metrics_data(metrics_file: Path) -> List[Dict]:
+    """Load and parse metrics from JSONL file."""
+    metrics = []
+    try:
+        with open(metrics_file, 'r') as f:
+            for line in f:
+                try:
+                    metrics.append(json.loads(line.strip()))
+                except json.JSONDecodeError:
+                    continue
+    except Exception as e:
+        print(f"Error loading metrics: {e}")
+    return metrics
+
+
+def create_metrics_charts(metrics_data: List[Dict]) -> List:
+    """Create visualization charts from metrics data."""
+    if not metrics_data:
+        return [html.P("No metrics data available", className="text-muted")]
+
+    # Extract data
+    iterations = [m.get('iteration', 0) for m in metrics_data]
+    losses = [m.get('train_loss') for m in metrics_data if 'train_loss' in m]
+    gpu_utils = [m.get('gpu_util') for m in metrics_data if 'gpu_util' in m]
+    gpu_mems = [m.get('gpu_mem_used') for m in metrics_data if 'gpu_mem_used' in m]
+
+    charts = []
+
+    # Training Loss Chart
+    if losses:
+        loss_fig = go.Figure()
+        loss_fig.add_trace(go.Scatter(
+            x=iterations[:len(losses)],
+            y=losses,
+            mode='lines',
+            name='Training Loss',
+            line=dict(color='#e74c3c', width=2)
+        ))
+        loss_fig.update_layout(
+            title="Training Loss Over Time",
+            xaxis_title="Iteration",
+            yaxis_title="Loss",
+            template="plotly_white",
+            height=400,
+            hovermode='x unified'
+        )
+        charts.append(dcc.Graph(figure=loss_fig, className="mb-4"))
+
+    # GPU Utilization & Memory Charts
+    if gpu_utils and gpu_mems:
+        gpu_fig = make_subplots(
+            rows=2, cols=1,
+            subplot_titles=("GPU Utilization (%)", "GPU Memory (MB)"),
+            vertical_spacing=0.12
+        )
+
+        gpu_fig.add_trace(
+            go.Scatter(
+                x=iterations[:len(gpu_utils)],
+                y=gpu_utils,
+                mode='lines',
+                name='GPU Util',
+                line=dict(color='#3498db', width=2)
+            ),
+            row=1, col=1
+        )
+
+        gpu_fig.add_trace(
+            go.Scatter(
+                x=iterations[:len(gpu_mems)],
+                y=gpu_mems,
+                mode='lines',
+                name='GPU Mem',
+                line=dict(color='#2ecc71', width=2),
+                fill='tozeroy'
+            ),
+            row=2, col=1
+        )
+
+        gpu_fig.update_xaxes(title_text="Iteration", row=2, col=1)
+        gpu_fig.update_yaxes(title_text="%", row=1, col=1)
+        gpu_fig.update_yaxes(title_text="MB", row=2, col=1)
+
+        gpu_fig.update_layout(
+            template="plotly_white",
+            height=600,
+            showlegend=False,
+            hovermode='x unified'
+        )
+        charts.append(dcc.Graph(figure=gpu_fig, className="mb-4"))
+
+    # Summary stats
+    if losses and iterations:
+        latest_loss = losses[-1]
+        latest_iter = iterations[len(losses)-1]
+        min_loss = min(losses)
+        avg_loss = sum(losses) / len(losses)
+
+        summary = dbc.Card([
+            dbc.CardBody([
+                html.H6("Training Summary", className="mb-3"),
+                dbc.Row([
+                    dbc.Col([
+                        html.P([html.Strong("Latest Loss: "), f"{latest_loss:.6f}"], className="mb-2"),
+                        html.P([html.Strong("Min Loss: "), f"{min_loss:.6f}"], className="mb-2"),
+                    ], md=6),
+                    dbc.Col([
+                        html.P([html.Strong("Iterations: "), f"{latest_iter:,}"], className="mb-2"),
+                        html.P([html.Strong("Avg Loss: "), f"{avg_loss:.6f}"], className="mb-2"),
+                    ], md=6),
+                ])
+            ])
+        ], className="mb-4")
+        charts.insert(0, summary)
+
+    return charts
+
+
+def create_live_monitor_tab(experiment_path: Path, metadata: Dict) -> html.Div:
+    """Create the Live Monitor tab content."""
+
+    if metadata['status'] == 'DESIGN_ONLY':
+        return dbc.Alert([
+            html.H5("No Training Data", className="alert-heading"),
+            html.P("This experiment has not started training yet."),
+            html.P("Training data will appear here once the experiment begins.")
+        ], color="info")
+
+    latest_run = metadata['latest_run']
+    if not latest_run:
+        return dbc.Alert("No runs found", color="warning")
+
+    # Load metrics
+    metrics_file = latest_run / "metrics.jsonl"
+    if not metrics_file.exists():
+        return dbc.Alert("No metrics file found", color="warning")
+
+    # Parse metrics data
+    metrics_data = load_metrics_data(metrics_file)
+
+    # Create charts
+    charts = create_metrics_charts(metrics_data)
+
+    return html.Div([
+        html.H5(f"Run: {latest_run.name}", className="mb-3"),
+
+        # Status indicator
+        dbc.Alert([
+            html.I(className=f"bi bi-{'play-circle-fill' if metadata['status'] == 'RUNNING' else 'check-circle-fill'} me-2"),
+            f"Status: {metadata['status']}"
+        ], color="success" if metadata['status'] == 'RUNNING' else "secondary", className="mb-3"),
+
+        # Metrics charts
+        html.Div(charts),
+
+        # Auto-refresh if running
+        dcc.Interval(
+            id='metrics-refresh-interval',
+            interval=10*1000,  # 10 seconds
+            n_intervals=0,
+            disabled=(metadata['status'] != 'RUNNING')
+        ) if metadata['status'] == 'RUNNING' else html.Div()
+    ])
+
+
+def find_checkpoints(run_path: Path) -> List[Dict]:
+    """Find all checkpoint files in the run directory."""
+    checkpoints = []
+    checkpoints_dir = run_path / "checkpoints"
+
+    if not checkpoints_dir.exists():
+        return checkpoints
+
+    for ckpt_file in sorted(checkpoints_dir.glob("*.pt"), reverse=True):
+        # Extract iteration from filename if possible
+        iteration = None
+        if "iter_" in ckpt_file.stem:
+            try:
+                iteration = int(ckpt_file.stem.split("iter_")[1].split("_")[0])
+            except (ValueError, IndexError):
+                pass
+
+        checkpoints.append({
+            'name': ckpt_file.name,
+            'path': ckpt_file,
+            'iteration': iteration,
+            'size_mb': ckpt_file.stat().st_size / (1024 * 1024)
+        })
+
+    return checkpoints
+
+
+def create_snapshot_analysis_tab(experiment_path: Path, metadata: Dict) -> html.Div:
+    """Create the Snapshot Analysis tab content."""
+
+    if metadata['status'] == 'DESIGN_ONLY':
+        return dbc.Alert([
+            html.H5("No Checkpoints Available", className="alert-heading"),
+            html.P("This experiment has not created any checkpoints yet."),
+            html.P("Checkpoints will appear here once training begins.")
+        ], color="info")
+
+    latest_run = metadata['latest_run']
+    if not latest_run:
+        return dbc.Alert("No runs found", color="warning")
+
+    # Find all checkpoints
+    checkpoints = find_checkpoints(latest_run)
+
+    if not checkpoints:
+        return dbc.Alert([
+            html.H5("No Checkpoints Found", className="alert-heading"),
+            html.P(f"No checkpoint files found in: {latest_run / 'checkpoints'}"),
+            html.P("Checkpoints are saved during training with .pt extension")
+        ], color="warning")
+
+    # Create checkpoint selector
+    checkpoint_options = []
+    for ckpt in checkpoints:
+        label = ckpt['name']
+        if ckpt['iteration']:
+            label = f"{ckpt['name']} (Iter {ckpt['iteration']:,}) - {ckpt['size_mb']:.1f}MB"
+        else:
+            label = f"{ckpt['name']} - {ckpt['size_mb']:.1f}MB"
+        checkpoint_options.append({'label': label, 'value': str(ckpt['path'])})
+
+    return html.Div([
+        html.H5("Checkpoint Analysis", className="mb-3"),
+
+        # Checkpoint selector
+        dbc.Card([
+            dbc.CardBody([
+                dbc.Row([
+                    dbc.Col([
+                        html.Label("Select Checkpoint:", className="fw-bold"),
+                        dcc.Dropdown(
+                            id='checkpoint-selector',
+                            options=checkpoint_options,
+                            value=checkpoint_options[0]['value'] if checkpoint_options else None,
+                            clearable=False,
+                            placeholder="Select a checkpoint to analyze..."
+                        )
+                    ], md=8),
+                    dbc.Col([
+                        html.Label("\u00A0", className="fw-bold"),  # Empty label for alignment
+                        dbc.Button(
+                            [html.I(className="bi bi-arrow-clockwise me-2"), "Load & Analyze"],
+                            id="load-checkpoint-btn",
+                            color="primary",
+                            className="w-100"
+                        )
+                    ], md=4)
+                ]),
+                html.Div(id="checkpoint-info", className="mt-3")
+            ])
+        ], className="mb-4"),
+
+        # Analysis results
+        html.Div(id="snapshot-analysis-content", children=[
+            dbc.Alert([
+                html.I(className="bi bi-info-circle me-2"),
+                "Select a checkpoint and click 'Load & Analyze' to see detailed visualizations"
+            ], color="info")
+        ])
+    ])
+
+
+def create_model_card_tab(experiment_path: Path, metadata: Dict) -> html.Div:
+    """Create the Model Card tab content."""
+
+    config = metadata.get('config')
+
+    if not config:
+        return dbc.Alert([
+            html.H5("No Model Configuration", className="alert-heading"),
+            html.P("Model configuration will be available after training starts.")
+        ], color="info")
+
+    # Extract model info
+    model_info = config.get('model', {})
+    n_layer = model_info.get('n_layer', 'N/A')
+    n_embd = model_info.get('n_embd', 'N/A')
+    n_head = model_info.get('n_head', 'N/A')
+    vocab_size = model_info.get('vocab_size', 'N/A')
+
+    # Calculate parameters
+    total_params = "N/A"
+    if all(isinstance(x, int) for x in [n_layer, n_embd, n_head]):
+        # Simplified calculation
+        mlp_mult = model_info.get('mlp_internal_dim_multiplier', 128)
+        params_per_layer = (n_embd * n_embd * 4) + (n_embd * mlp_mult * n_embd)
+        total_params = f"{(params_per_layer * n_layer / 1e6):.1f}M"
+
+    return html.Div([
+        dbc.Row([
+            # Architecture
+            dbc.Col([
+                dbc.Card([
+                    dbc.CardHeader(html.H6("Architecture", className="mb-0")),
+                    dbc.CardBody([
+                        html.Dl([
+                            html.Dt("Layers"), html.Dd(str(n_layer)),
+                            html.Dt("Embedding Dim"), html.Dd(str(n_embd)),
+                            html.Dt("Attention Heads"), html.Dd(str(n_head)),
+                            html.Dt("Vocabulary Size"), html.Dd(str(vocab_size)),
+                            html.Dt("Total Parameters"), html.Dd(total_params),
+                        ])
+                    ])
+                ])
+            ], md=6),
+
+            # Training Config
+            dbc.Col([
+                dbc.Card([
+                    dbc.CardHeader(html.H6("Training Configuration", className="mb-0")),
+                    dbc.CardBody([
+                        html.Dl([
+                            html.Dt("Max Iterations"), html.Dd(str(config.get('max_iters', 'N/A'))),
+                            html.Dt("Batch Size"), html.Dd(str(config.get('batch_size', 'N/A'))),
+                            html.Dt("Learning Rate"), html.Dd(str(config.get('learning_rate', 'N/A'))),
+                            html.Dt("Device"), html.Dd(str(config.get('device', 'N/A'))),
+                        ])
+                    ])
+                ])
+            ], md=6)
+        ], className="mb-3"),
+
+        # Datasets
+        dbc.Row([
+            dbc.Col([
+                dbc.Card([
+                    dbc.CardHeader(html.H6("Datasets", className="mb-0")),
+                    dbc.CardBody([
+                        html.P("Dataset information will be extracted from config.json"),
+                        html.Small("(Coming soon: detailed dataset composition)", className="text-muted")
+                    ])
+                ])
+            ])
+        ], className="mb-3"),
+
+        # Checkpoints
+        dbc.Row([
+            dbc.Col([
+                dbc.Card([
+                    dbc.CardHeader(html.H6("Checkpoints", className="mb-0")),
+                    dbc.CardBody([
+                        html.P(f"Run: {metadata['latest_run'].name if metadata['latest_run'] else 'N/A'}"),
+                        html.P("Checkpoint list: (Coming soon)", className="text-muted")
+                    ])
+                ])
+            ])
+        ])
+    ])
+
+
+def layout(experiment_name: str = None, **kwargs):
+    """Generate experiment detail page layout."""
+
+    if not experiment_name:
+        return dbc.Alert("No experiment specified", color="danger")
+
+    experiment_path = EXPERIMENTS_DIR / experiment_name
+
+    if not experiment_path.exists():
+        return dbc.Alert(f"Experiment not found: {experiment_name}", color="danger")
+
+    metadata = get_experiment_metadata(experiment_path)
+
+    return html.Div([
+        # Header
+        dbc.Row([
+            dbc.Col([
+                html.H3([
+                    html.A(
+                        html.I(className="bi bi-arrow-left me-2"),
+                        href="/",
+                        style={'textDecoration': 'none', 'color': 'inherit'}
+                    ),
+                    experiment_name
+                ], className="mb-2"),
+            ], md=8),
+            dbc.Col([
+                dbc.Badge(
+                    metadata['status'],
+                    color="success" if metadata['status'] == 'RUNNING' else
+                          "secondary" if metadata['status'] == 'COMPLETED' else
+                          "info",
+                    className="float-end"
+                )
+            ], md=4, className="text-end")
+        ], className="mb-4"),
+
+        # Tabs
+        dbc.Tabs([
+            dbc.Tab(
+                create_documentation_tab(experiment_path),
+                label="📄 Documentation",
+                tab_id="documentation",
+                className="p-3"
+            ),
+            dbc.Tab(
+                create_live_monitor_tab(experiment_path, metadata),
+                label="📊 Live Monitor",
+                tab_id="live-monitor",
+                className="p-3"
+            ),
+            dbc.Tab(
+                create_snapshot_analysis_tab(experiment_path, metadata),
+                label="🔬 Snapshot Analysis",
+                tab_id="snapshot-analysis",
+                className="p-3"
+            ),
+            dbc.Tab(
+                create_model_card_tab(experiment_path, metadata),
+                label="🏷️ Model Card",
+                tab_id="model-card",
+                className="p-3"
+            ),
+        ], id="experiment-tabs", active_tab="documentation")
+    ])
+
+
+# ============================================================================
+# Callbacks
+# ============================================================================
+
+@callback(
+    Output('snapshot-analysis-content', 'children'),
+    Output('checkpoint-info', 'children'),
+    Input('load-checkpoint-btn', 'n_clicks'),
+    State('checkpoint-selector', 'value'),
+    prevent_initial_call=True
+)
+def load_and_analyze_checkpoint(n_clicks, checkpoint_path_str):
+    """
+    Callback to load and analyze selected checkpoint.
+
+    Triggered when user clicks "Load & Analyze" button.
+    """
+    if not checkpoint_path_str:
+        return [
+            dbc.Alert("No checkpoint selected", color="warning")
+        ], html.Div()
+
+    checkpoint_path = Path(checkpoint_path_str)
+
+    if not checkpoint_path.exists():
+        return [
+            dbc.Alert(f"Checkpoint file not found: {checkpoint_path}", color="danger")
+        ], html.Div()
+
+    # Analyze checkpoint using optimized analyzer
+    analyzer = CheckpointAnalyzer()
+    analysis = analyzer.analyze_checkpoint(checkpoint_path)
+
+    # Check for errors
+    if 'error' in analysis:
+        return [
+            dbc.Alert([
+                html.H5("Analysis Failed", className="alert-heading"),
+                html.P(analysis['error'])
+            ], color="danger")
+        ], html.Div()
+
+    # Extract results
+    arch_viz = analysis['architecture_3d']
+    checkpoint_info = analysis['checkpoint_info']
+    model_config = analysis['model_config']
+
+    # Create checkpoint info display
+    info_display = dbc.Card([
+        dbc.CardBody([
+            html.H5("Checkpoint Information", className="mb-3"),
+            dbc.Row([
+                dbc.Col([
+                    html.Strong("Iteration:"),
+                    html.P(f"{checkpoint_info.get('iteration', 'Unknown')}")
+                ], md=3),
+                dbc.Col([
+                    html.Strong("Epoch:"),
+                    html.P(f"{checkpoint_info.get('epoch', 'Unknown')}")
+                ], md=3),
+                dbc.Col([
+                    html.Strong("Train Loss:"),
+                    html.P(f"{checkpoint_info.get('train_loss', 'N/A')}")
+                ], md=3),
+                dbc.Col([
+                    html.Strong("Val Loss:"),
+                    html.P(f"{checkpoint_info.get('best_val_loss', 'N/A')}")
+                ], md=3),
+            ]),
+            html.Hr(),
+            html.H6("Model Configuration"),
+            dbc.Row([
+                dbc.Col([
+                    html.Small("Layers: "),
+                    html.Strong(f"{model_config['n_layer']}")
+                ], md=2),
+                dbc.Col([
+                    html.Small("Embedding: "),
+                    html.Strong(f"{model_config['n_embd']}")
+                ], md=2),
+                dbc.Col([
+                    html.Small("Heads: "),
+                    html.Strong(f"{model_config['n_head']}")
+                ], md=2),
+                dbc.Col([
+                    html.Small("Vocab: "),
+                    html.Strong(f"{model_config['vocab_size']}")
+                ], md=3),
+                dbc.Col([
+                    html.Small("Block Size: "),
+                    html.Strong(f"{model_config['block_size']}")
+                ], md=3),
+            ])
+        ])
+    ], className="mb-3", color="light")
+
+    # Create visualization content
+    viz_content = html.Div([
+        dbc.Alert([
+            html.I(className="bi bi-check-circle me-2"),
+            "Checkpoint loaded successfully! Visualizations below."
+        ], color="success"),
+
+        # 3D Architecture Visualization
+        dbc.Card([
+            dbc.CardHeader(html.H5("🏗️ 3D Model Architecture")),
+            dbc.CardBody([
+                dcc.Graph(
+                    figure=arch_viz,
+                    config={'displayModeBar': True, 'displaylogo': False},
+                    style={'height': '800px'}
+                )
+            ])
+        ], className="mb-4"),
+
+        # Grokking Metrics
+        dbc.Card([
+            dbc.CardHeader(html.H5("📊 Grokking Metrics")),
+            dbc.CardBody([
+                dcc.Graph(
+                    figure=analysis.get('grokking_metrics', go.Figure()),
+                    config={'displayModeBar': True, 'displaylogo': False},
+                    style={'height': '500px'}
+                )
+            ])
+        ], className="mb-4"),
+
+        # Layer Activations
+        dbc.Card([
+            dbc.CardHeader(html.H5("🔥 Layer Activations")),
+            dbc.CardBody([
+                dcc.Graph(
+                    figure=analysis.get('layer_activations', go.Figure()),
+                    config={'displayModeBar': True, 'displaylogo': False},
+                    style={'height': '500px'}
+                )
+            ])
+        ], className="mb-4"),
+
+        # Attention Flow
+        dbc.Card([
+            dbc.CardHeader(html.H5("🧠 Attention Flow")),
+            dbc.CardBody([
+                dcc.Graph(
+                    figure=analysis.get('attention_flow', go.Figure()),
+                    config={'displayModeBar': True, 'displaylogo': False},
+                    style={'height': '500px'}
+                )
+            ])
+        ], className="mb-4"),
+
+        # Neuron Details
+        dbc.Card([
+            dbc.CardHeader(html.H5("🎯 Neuron Details")),
+            dbc.CardBody([
+                dcc.Graph(
+                    figure=analysis.get('neuron_details', go.Figure()),
+                    config={'displayModeBar': True, 'displaylogo': False},
+                    style={'height': '600px'}
+                )
+            ])
+        ])
+    ])
+
+    return viz_content, info_display

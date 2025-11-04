@@ -124,6 +124,20 @@ class BDH(nn.Module):
 
             x_sparse = F.relu(x_latent)  # B, nh, T, N
 
+            # Layer 0 Primitive Constraint: "Brainstem Architecture"
+            # Force all information through 256 center neurons at Layer 0
+            # See LAYER0_PRIMITIVE_CONSTRAINT.md for full rationale
+            if level == 0:
+                # N = neurons per head (e.g., 8192 for 1024D×128 config)
+                # Constrain to center 256 neurons (bullseye)
+                center_start = (N - 256) // 2
+                center_end = center_start + 256
+
+                # Create mask: only center 256 neurons can activate
+                mask = torch.zeros_like(x_sparse)
+                mask[..., center_start:center_end] = 1.0
+                x_sparse = x_sparse * mask
+
             yKV = self.attn(
                 Q=x_sparse,
                 K=x_sparse,

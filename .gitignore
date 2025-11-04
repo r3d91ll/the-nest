@@ -38,6 +38,10 @@ experiments/*/results/
 training_logs/
 logs/
 
+# Dashboard logs (src/utils/dashboard/)
+src/utils/dashboard/*.log
+src/utils/dashboard/**/*.log
+
 # Keep experiment code and documentation
 !experiments/*/code/**
 !experiments/*/README.md
@@ -68,3 +72,16 @@ experiments/reasoning_engine/code/__pycache__/*
 experiments/reasoning_engine/runs/balanced_*
 experiments/phase1_text_enrichment/data/*
 experiments/phase1_text_enrichment/*.jsonl
+
+# Benchmark data and results
+benchmarks/results/
+benchmarks/arc/
+benchmarks/*/data/
+
+# Experiment runs (metrics, checkpoints, outputs)
+experiments/*/runs/
+*.jsonl
+
+# Python cache (comprehensive)
+**/__pycache__/
+*.pyc

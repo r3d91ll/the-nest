@@ -14,6 +14,32 @@ This package contains reusable utilities that can be imported by experiments, tr
 
 ## Contents
 
+### dashboard/
+
+Live monitoring dashboards for experiments:
+
+**Components:**
+- `live_monitor.py` - Real-time monitoring for individual experiments
+- `gallery.py` - Multi-experiment gallery view
+- `components/experiment_config.py` - Dynamic configuration loader
+- `components/live_metrics.py` - Training metrics charts
+- `components/live_viz_3d.py` - 3D model visualizations
+
+**Usage:**
+```bash
+cd /home/todd/olympus/models/BDH
+python -m src.utils.dashboard.live_monitor --experiment phase1_text_enrichment/runs/liberal_education --port 8050
+python -m src.utils.dashboard.gallery --port 8051
+```
+
+**Features:**
+- Auto-detects model architecture from config.json
+- Dynamic layer visualization (adapts to any layer count)
+- Real-time metrics (loss, GPU, cross-modal alignment)
+- 3D architecture visualization
+
+See `dashboard/INTEGRATION_GUIDE.md` for detailed setup instructions.
+
 ### experiment_utils.py
 
 Core experiment utilities for training scripts:
