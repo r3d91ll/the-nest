@@ -1,0 +1,54 @@
+{
+  "source": "The Stack (bigcode/the-stack) + Generated examples",
+  "languages": {
+    "python": {
+      "total_files": 3,
+      "total_bytes": 765,
+      "total_lines": 29,
+      "files": [
+        {
+          "filename": "python_example_bubble_sort.py",
+          "language": "python",
+          "size_bytes": 197,
+          "lines": 8,
+          "source": "Generated examples"
+        },
+        {
+          "filename": "python_example_binary_search.py",
+          "language": "python",
+          "size_bytes": 294,
+          "lines": 12,
+          "source": "Generated examples"
+        },
+        {
+          "filename": "python_example_quicksort.py",
+          "language": "python",
+          "size_bytes": 274,
+          "lines": 9,
+          "source": "Generated examples"
+        }
+      ]
+    },
+    "cpp": {
+      "total_files": 2,
+      "total_bytes": 507,
+      "total_lines": 31,
+      "files": [
+        {
+          "filename": "cpp_example_vector_basics.cpp",
+          "language": "cpp",
+          "size_bytes": 177,
+          "lines": 11,
+          "source": "Generated examples"
+        },
+        {
+          "filename": "cpp_example_linked_list.cpp",
+          "language": "cpp",
+          "size_bytes": 330,
+          "lines": 20,
+          "source": "Generated examples"
+        }
+      ]
+    }
+  }
+}
