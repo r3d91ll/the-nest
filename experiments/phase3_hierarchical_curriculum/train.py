@@ -37,7 +37,7 @@ from src.utils import (
 )
 
 
-def create_config():
+def create_config(strategy='spiral'):
     """Create Phase 3 model configuration."""
     return BDHConfig(
         n_layer=6,
@@ -45,7 +45,8 @@ def create_config():
         n_head=4,
         mlp_internal_dim_multiplier=128,
         vocab_size=256,
-        layer0_constraint_enabled=True,  # BRAINSTEM CONSTRAINT ON
+        layer0_constraint_enabled=True,  # Layer 0 constraint ON
+        layer0_strategy=strategy,  # "spiral" or "random"
         dropout=0.1
     )
 
@@ -126,8 +127,8 @@ def train(args):
     print(f"Learning rate: {args.lr}")
     print()
 
-    # Create model
-    config = create_config()
+    # Create model with strategy
+    config = create_config(strategy=args.strategy)
     model = BDH(config)
 
     # Count parameters
@@ -151,6 +152,7 @@ def train(args):
             'mlp_internal_dim_multiplier': config.mlp_internal_dim_multiplier,
             'vocab_size': config.vocab_size,
             'layer0_constraint_enabled': config.layer0_constraint_enabled,
+            'layer0_strategy': config.layer0_strategy,
             'dropout': config.dropout,
             'parameters': n_params
         },
@@ -176,7 +178,10 @@ def train(args):
     )
 
     # Move to device
-    device = torch.device('cuda' if torch.cuda.is_available() else 'cpu')
+    if torch.cuda.is_available():
+        device = torch.device(f'cuda:{args.device_id}')
+    else:
+        device = torch.device('cpu')
     print(f"Device: {device}")
     model = model.to(device)
 
@@ -186,13 +191,14 @@ def train(args):
         db_name='bdh_phase3_pretraining',
         db_user='todd',
         sequence_length=256,
-        cache_in_memory=True
+        cache_in_memory=True,
+        iteration_order_file=args.iteration_order_file
     )
 
     dataloader = DataLoader(
         dataset,
         batch_size=args.batch_size,
-        shuffle=True,
+        shuffle=(args.iteration_order_file is None),  # Don't shuffle if using fixed order
         num_workers=0,  # PostgreSQL connection not picklable
         drop_last=True
     )
@@ -216,8 +222,15 @@ def train(args):
     running_loss = 0.0
     start_time = time.time()
 
-    print(f"{'Iter':<8} {'Epoch':<6} {'Loss':<10} {'LR':<10} {'Time':<10}")
-    print("-" * 70)
+    # Convergence tracking
+    initial_loss = None
+    convergence_window = []  # Track recent losses for moving average
+    convergence_threshold = 0.90  # 90% convergence
+    convergence_check_start = 1000  # Start checking after 1000 iterations
+    converged_early = False  # Flag to track if we stopped due to convergence
+
+    print(f"{'Iter':<8} {'Epoch':<6} {'Loss':<10} {'LR':<10} {'Conv%':<8} {'Time':<10}")
+    print("-" * 80)
 
     while iteration < args.max_iters:
         epoch += 1
@@ -242,22 +255,71 @@ def train(args):
 
             # Track loss
             running_loss += loss.item()
+            current_loss = loss.item()
+
+            # Convergence tracking
+            if initial_loss is None and iteration >= 10:
+                # Set baseline after 10 iterations (more stable than first iteration)
+                initial_loss = current_loss
+                print(f"\n  Baseline loss set: {initial_loss:.4f}\n")
+
+            # Update convergence window (moving average of last 100 losses)
+            convergence_window.append(current_loss)
+            if len(convergence_window) > 100:
+                convergence_window.pop(0)
+
+            # Calculate convergence percentage
+            convergence_pct = 0.0
+            if initial_loss is not None and initial_loss > 0:
+                avg_recent_loss = sum(convergence_window) / len(convergence_window)
+                convergence_pct = ((initial_loss - avg_recent_loss) / initial_loss) * 100
+                convergence_pct = max(0.0, min(100.0, convergence_pct))  # Clamp 0-100%
+
+            # Check for 90% convergence (auto-stop)
+            if iteration >= convergence_check_start and convergence_pct >= (convergence_threshold * 100):
+                print(f"\n{'='*80}")
+                print(f"✓ 90% CONVERGENCE REACHED at iteration {iteration}")
+                print(f"  Initial loss: {initial_loss:.4f}")
+                print(f"  Current loss: {avg_recent_loss:.4f}")
+                print(f"  Convergence: {convergence_pct:.1f}%")
+                print(f"{'='*80}\n")
+
+                # Save final checkpoint
+                converged_early = True
+                final_checkpoint = save_checkpoint(model, optimizer, iteration, current_loss, output_dir)
+                print(f"Final checkpoint: {final_checkpoint}")
+
+                # Log convergence achievement
+                log_metrics(
+                    metrics_file,
+                    iteration=iteration,
+                    loss=current_loss,
+                    lr=args.lr,
+                    elapsed_time=elapsed,
+                    epoch=epoch,
+                    convergence_pct=convergence_pct,
+                    converged=True
+                )
+
+                break  # Exit training loop
 
             # Log metrics
             elapsed = time.time() - start_time
             log_metrics(
                 metrics_file,
                 iteration=iteration,
-                loss=loss.item(),
+                loss=current_loss,
                 lr=args.lr,
                 elapsed_time=elapsed,
-                epoch=epoch
+                epoch=epoch,
+                convergence_pct=convergence_pct
             )
 
             # Print progress
             if iteration % args.print_interval == 0:
                 avg_loss = running_loss / args.print_interval
-                print(f"{iteration:<8} {epoch:<6} {avg_loss:<10.4f} {args.lr:<10.6f} {elapsed:<10.1f}s")
+                conv_str = f"{convergence_pct:.1f}%" if initial_loss is not None else "---"
+                print(f"{iteration:<8} {epoch:<6} {avg_loss:<10.4f} {args.lr:<10.6f} {conv_str:<8} {elapsed:<10.1f}s")
                 running_loss = 0.0
 
             # Save checkpoint
@@ -265,10 +327,13 @@ def train(args):
                 checkpoint_path = save_checkpoint(model, optimizer, iteration, loss.item(), output_dir)
                 print(f"  → Checkpoint saved: {checkpoint_path.name}")
 
-    # Final checkpoint
-    final_checkpoint = save_checkpoint(model, optimizer, iteration, loss.item(), output_dir)
-    print(f"\n✓ Training complete")
-    print(f"Final checkpoint: {final_checkpoint}")
+    # Final checkpoint (only if we didn't already save due to convergence)
+    if not converged_early:
+        final_checkpoint = save_checkpoint(model, optimizer, iteration, current_loss, output_dir)
+        print(f"\n✓ Training complete (max iterations reached)")
+        print(f"Final checkpoint: {final_checkpoint}")
+    else:
+        print(f"\n✓ Training complete (converged at 90%)")
 
     # Close dataset
     dataset.close()
@@ -282,7 +347,10 @@ def train(args):
     print(f"Total epochs: {epoch}")
     print(f"Total time: {total_time/60:.2f} minutes")
     print(f"Avg time per iteration: {total_time/iteration*1000:.2f}ms")
-    print(f"Final loss: {loss.item():.4f}")
+    print(f"Final loss: {current_loss:.4f}")
+    if converged_early:
+        print(f"Convergence: {convergence_pct:.1f}% (stopped early)")
+        print(f"Initial loss: {initial_loss:.4f}")
     print(f"Output directory: {output_dir}")
     print(f"{'='*70}\n")
 
@@ -332,6 +400,28 @@ def main():
         type=str,
         default='runs',
         help='Output directory for runs (default: runs/)'
+    )
+
+    parser.add_argument(
+        '--strategy',
+        type=str,
+        default='spiral',
+        choices=['spiral', 'random', 'none'],
+        help='Layer 0 neuron strategy: spiral (fixed geometry), random (top-k), or none (default: spiral)'
+    )
+
+    parser.add_argument(
+        '--iteration-order-file',
+        type=str,
+        default=None,
+        help='Path to fixed iteration order JSON file (default: None, shuffle in DataLoader)'
+    )
+
+    parser.add_argument(
+        '--device-id',
+        type=int,
+        default=0,
+        help='CUDA device ID (default: 0)'
     )
 
     # Add clean-start argument

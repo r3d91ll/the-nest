@@ -14,6 +14,8 @@ import torch
 from torch.utils.data import Dataset
 import psycopg2
 import numpy as np
+import json
+from pathlib import Path
 from typing import List, Tuple, Optional
 
 
@@ -36,6 +38,7 @@ class Phase3Dataset(Dataset):
         db_host: PostgreSQL host (default: Unix socket)
         sequence_length: Length of training sequences (default: 256)
         cache_in_memory: Load all data into RAM (default: True for 10k iters)
+        iteration_order_file: Path to fixed iteration order JSON (optional)
     """
 
     def __init__(self,
@@ -43,13 +46,15 @@ class Phase3Dataset(Dataset):
                  db_user: str = 'todd',
                  db_host: str = '/var/run/postgresql',
                  sequence_length: int = 256,
-                 cache_in_memory: bool = True):
+                 cache_in_memory: bool = True,
+                 iteration_order_file: Optional[str] = None):
 
         self.db_name = db_name
         self.db_user = db_user
         self.db_host = db_host
         self.sequence_length = sequence_length
         self.cache_in_memory = cache_in_memory
+        self.iteration_order_file = iteration_order_file
 
         # Connect to database
         self.conn = psycopg2.connect(
@@ -58,14 +63,20 @@ class Phase3Dataset(Dataset):
             host=db_host
         )
 
-        # Load iteration metadata
-        self.iteration_ids, self.iteration_count = self._load_iteration_ids()
+        # Load iteration order (fixed or from database)
+        if iteration_order_file:
+            print(f"Loading fixed iteration order from: {iteration_order_file}")
+            self.iteration_ids, self.iteration_count = self._load_fixed_order(iteration_order_file)
+        else:
+            print(f"Loading iteration order from database (will shuffle in DataLoader)")
+            self.iteration_ids, self.iteration_count = self._load_iteration_ids()
 
         print(f"Phase3Dataset initialized:")
         print(f"  Database: {db_name}")
         print(f"  Iterations: {self.iteration_count:,}")
         print(f"  Sequence length: {sequence_length}")
         print(f"  Cache in memory: {cache_in_memory}")
+        print(f"  Fixed order: {iteration_order_file is not None}")
 
         # Cache data if requested
         if cache_in_memory:
@@ -87,6 +98,21 @@ class Phase3Dataset(Dataset):
         results = cursor.fetchall()
         iteration_ids = [row[0] for row in results]
         cursor.close()
+
+        return iteration_ids, len(iteration_ids)
+
+    def _load_fixed_order(self, order_file: str) -> Tuple[List[int], int]:
+        """Load fixed iteration order from JSON file."""
+        order_path = Path(order_file)
+        if not order_path.is_absolute():
+            # Relative to this file's directory
+            order_path = Path(__file__).parent / order_file
+
+        with open(order_path, 'r') as f:
+            data = json.load(f)
+
+        iteration_ids = data['iteration_ids']
+        print(f"  Loaded {len(iteration_ids):,} iterations (seed: {data['seed']})")
 
         return iteration_ids, len(iteration_ids)
 

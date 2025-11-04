@@ -16,7 +16,8 @@ class BDHConfig:
     n_head: int = 4
     mlp_internal_dim_multiplier: int = 128
     vocab_size: int = 256
-    layer0_constraint_enabled: bool = True  # Layer 0: 256 center neurons (brainstem)
+    layer0_constraint_enabled: bool = True  # Layer 0: 256 neuron constraint
+    layer0_strategy: str = "spiral"  # "spiral", "random", or "none"
 
 
 def get_freqs(n, theta, dtype):
@@ -28,6 +29,50 @@ def get_freqs(n, theta, dtype):
         / (theta ** (quantize(torch.arange(0, n, 1, dtype=dtype)) / n))
         / (2 * math.pi)
     )
+
+
+def generate_spiral_positions(n_positions: int, total_space: int) -> torch.Tensor:
+    """
+    Generate uniformly distributed positions for character primitives.
+
+    Instead of a true 2D spiral (which requires 2D space), we create
+    n_positions evenly distributed across the 1D neuron space.
+    This ensures:
+    - All 256 positions are unique
+    - Equal spacing (geometric equality)
+    - Centered distribution
+
+    Args:
+        n_positions: Number of positions to generate (256 for byte vocabulary)
+        total_space: Total neuron space available (e.g., 8192)
+
+    Returns:
+        Tensor of shape (n_positions,) with neuron indices
+    """
+    # For 256 positions in 8192 space:
+    # - Start at center
+    # - Distribute evenly with spacing of ~32 neurons
+    # - This ensures stable, non-overlapping primitive locations
+
+    center = total_space // 2
+    spacing = total_space / (n_positions + 1)  # +1 to leave margins
+
+    positions = []
+    for i in range(n_positions):
+        # Evenly distribute from center
+        # Alternating left-right to maintain center focus
+        if i % 2 == 0:
+            # Right side
+            offset = (i // 2) * spacing
+        else:
+            # Left side
+            offset = -((i // 2) + 1) * spacing
+
+        pos = int(center + offset)
+        pos = max(0, min(total_space - 1, pos))  # Clamp
+        positions.append(pos)
+
+    return torch.tensor(positions, dtype=torch.long)
 
 
 class Attention(torch.nn.Module):
@@ -97,6 +142,13 @@ class BDH(nn.Module):
             torch.zeros((D, config.vocab_size)).normal_(std=0.02)
         )
 
+        # Pre-compute spiral positions for Layer 0 constraint (if enabled)
+        if config.layer0_constraint_enabled and config.layer0_strategy == "spiral":
+            spiral_pos = generate_spiral_positions(256, N)
+            self.register_buffer('layer0_spiral_positions', spiral_pos)
+        else:
+            self.layer0_spiral_positions = None
+
         self.apply(self._init_weights)
 
     def _init_weights(self, module):
@@ -125,19 +177,30 @@ class BDH(nn.Module):
 
             x_sparse = F.relu(x_latent)  # B, nh, T, N
 
-            # Layer 0 Primitive Constraint: "Brainstem Architecture"
-            # Force all information through 256 center neurons at Layer 0
-            # See LAYER0_PRIMITIVE_CONSTRAINT.md for full rationale
+            # Layer 0 Primitive Constraint: Top-K neuron selection
+            # Strategies: "spiral" (fixed geometry) or "random" (random neurons)
+            # See LAYER0_CONSTRAINT_IMPLEMENTATION.md for details
             if level == 0 and C.layer0_constraint_enabled:
-                # N = neurons per head (e.g., 8192 for 1024D×128 config)
-                # Constrain to center 256 neurons (bullseye)
-                center_start = (N - 256) // 2
-                center_end = center_start + 256
+                if C.layer0_strategy == "spiral":
+                    # Spiral: Fixed spatial mapping (byte value → spiral position)
+                    # All primitives equally spaced, stable across iterations
+                    mask = torch.zeros_like(x_sparse)
+                    mask[..., self.layer0_spiral_positions] = 1.0
+                    x_sparse = x_sparse * mask
 
-                # Create mask: only center 256 neurons can activate
-                mask = torch.zeros_like(x_sparse)
-                mask[..., center_start:center_end] = 1.0
-                x_sparse = x_sparse * mask
+                elif C.layer0_strategy == "random":
+                    # Random: Top-K most activated neurons (changes each iteration)
+                    # No spatial structure, baseline for comparison
+                    # Select top 256 neurons per batch/head/timestep
+                    B_dim, nh_dim, T_dim, N_dim = x_sparse.shape
+                    topk_values, topk_indices = torch.topk(x_sparse, k=256, dim=-1)
+
+                    # Create mask: only top-256 neurons can activate
+                    mask = torch.zeros_like(x_sparse)
+                    mask.scatter_(-1, topk_indices, 1.0)
+                    x_sparse = x_sparse * mask
+
+                # "none" or other strategies: no masking
 
             yKV = self.attn(
                 Q=x_sparse,

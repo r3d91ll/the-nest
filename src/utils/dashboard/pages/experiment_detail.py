@@ -18,11 +18,12 @@ from dash.exceptions import PreventUpdate
 import plotly.graph_objects as go
 from plotly.subplots import make_subplots
 
-# Import checkpoint analyzer
+# Import checkpoint analyzer and 3D viewer
 import sys
 from pathlib import Path as PathlibPath
 sys.path.insert(0, str(PathlibPath(__file__).parent.parent))
 from components.checkpoint_analyzer import CheckpointAnalyzer
+from components.live_3d_viewer import Live3DViewer, create_3d_viewer_content
 
 # Register this page with path parameter
 dash.register_page(__name__, path_template='/experiment/<experiment_name>', title='Experiment Detail')
@@ -151,9 +152,14 @@ def create_metrics_charts(metrics_data: List[Dict]) -> List:
 
     # Extract data
     iterations = [m.get('iteration', 0) for m in metrics_data]
-    losses = [m.get('train_loss') for m in metrics_data if 'train_loss' in m]
+    losses = [m.get('loss') for m in metrics_data if 'loss' in m]
+    lrs = [m.get('lr') for m in metrics_data if 'lr' in m]
+    convergence_pcts = [m.get('convergence_pct', 0) for m in metrics_data]
     gpu_utils = [m.get('gpu_util') for m in metrics_data if 'gpu_util' in m]
     gpu_mems = [m.get('gpu_mem_used') for m in metrics_data if 'gpu_mem_used' in m]
+
+    # Extract layer activations
+    layer_activations = [m.get('layer_activations') for m in metrics_data if 'layer_activations' in m]
 
     charts = []
 
@@ -176,6 +182,251 @@ def create_metrics_charts(metrics_data: List[Dict]) -> List:
             hovermode='x unified'
         )
         charts.append(dcc.Graph(figure=loss_fig, className="mb-4"))
+
+    # Convergence Percentage Chart
+    if convergence_pcts and any(c > 0 for c in convergence_pcts):
+        conv_fig = go.Figure()
+        conv_fig.add_trace(go.Scatter(
+            x=iterations[:len(convergence_pcts)],
+            y=convergence_pcts,
+            mode='lines',
+            name='Convergence %',
+            line=dict(color='#2ecc71', width=2),
+            fill='tozeroy'
+        ))
+        # Add 90% threshold line
+        conv_fig.add_hline(
+            y=90,
+            line_dash="dash",
+            line_color="red",
+            annotation_text="90% Auto-stop",
+            annotation_position="right"
+        )
+        conv_fig.update_layout(
+            title="Convergence Progress",
+            xaxis_title="Iteration",
+            yaxis_title="Convergence %",
+            template="plotly_white",
+            height=400,
+            hovermode='x unified',
+            yaxis=dict(range=[0, 100])
+        )
+        charts.append(dcc.Graph(figure=conv_fig, className="mb-4"))
+
+    # Layer Activation Heatmap
+    if layer_activations:
+        # Get iterations where we have activation data
+        act_iters = [m.get('iteration', 0) for m in metrics_data if 'layer_activations' in m]
+
+        # Extract layer-wise statistics
+        # Determine number of layers from first entry
+        first_act = layer_activations[0]
+        layer_names = sorted(first_act.keys()) if first_act else []
+
+        if layer_names:
+            # Create subplots for mean, max, and sparsity
+            act_fig = make_subplots(
+                rows=3, cols=1,
+                subplot_titles=("Mean Activation by Layer", "Max Activation by Layer", "Sparsity % by Layer"),
+                vertical_spacing=0.1,
+                row_heights=[0.33, 0.33, 0.34]
+            )
+
+            # Plot each layer
+            for layer_name in layer_names:
+                means = [act[layer_name]['mean'] for act in layer_activations if layer_name in act]
+                maxes = [act[layer_name]['max'] for act in layer_activations if layer_name in act]
+                sparsities = [act[layer_name]['sparsity'] for act in layer_activations if layer_name in act]
+
+                # Mean activations
+                act_fig.add_trace(
+                    go.Scatter(
+                        x=act_iters[:len(means)],
+                        y=means,
+                        mode='lines',
+                        name=f'{layer_name} Mean',
+                        line=dict(width=2)
+                    ),
+                    row=1, col=1
+                )
+
+                # Max activations
+                act_fig.add_trace(
+                    go.Scatter(
+                        x=act_iters[:len(maxes)],
+                        y=maxes,
+                        mode='lines',
+                        name=f'{layer_name} Max',
+                        line=dict(width=2),
+                        showlegend=False
+                    ),
+                    row=2, col=1
+                )
+
+                # Sparsity
+                act_fig.add_trace(
+                    go.Scatter(
+                        x=act_iters[:len(sparsities)],
+                        y=sparsities,
+                        mode='lines',
+                        name=f'{layer_name} Sparsity',
+                        line=dict(width=2),
+                        showlegend=False
+                    ),
+                    row=3, col=1
+                )
+
+            act_fig.update_xaxes(title_text="Iteration", row=3, col=1)
+            act_fig.update_yaxes(title_text="Activation", row=1, col=1)
+            act_fig.update_yaxes(title_text="Activation", row=2, col=1)
+            act_fig.update_yaxes(title_text="Sparsity %", row=3, col=1)
+
+            act_fig.update_layout(
+                template="plotly_white",
+                height=900,
+                hovermode='x unified',
+                title="Layer-wise Activation Statistics (Sampled every 50 iterations)"
+            )
+            charts.append(dcc.Graph(figure=act_fig, className="mb-4"))
+
+            # Layer 0 Spotlight - Critical for hierarchical experiments
+            if 'L0' in layer_names:
+                l0_fig = make_subplots(
+                    rows=2, cols=2,
+                    subplot_titles=(
+                        "Layer 0 Mean Activation (Primitive Formation)",
+                        "Layer 0 vs Other Layers (Mean)",
+                        "Layer 0 Sparsity % (Constraint Effect)",
+                        "Layer 0 Max Activation (Peak Activity)"
+                    ),
+                    specs=[[{"secondary_y": False}, {"secondary_y": False}],
+                           [{"secondary_y": False}, {"secondary_y": False}]],
+                    vertical_spacing=0.15,
+                    horizontal_spacing=0.12
+                )
+
+                l0_means = [act['L0']['mean'] for act in layer_activations if 'L0' in act]
+                l0_maxes = [act['L0']['max'] for act in layer_activations if 'L0' in act]
+                l0_sparsities = [act['L0']['sparsity'] for act in layer_activations if 'L0' in act]
+
+                # Row 1, Col 1: Layer 0 mean over time (large, emphasized)
+                l0_fig.add_trace(
+                    go.Scatter(
+                        x=act_iters[:len(l0_means)],
+                        y=l0_means,
+                        mode='lines',
+                        name='L0 Mean',
+                        line=dict(color='#e74c3c', width=3),
+                        fill='tozeroy',
+                        fillcolor='rgba(231, 76, 60, 0.2)'
+                    ),
+                    row=1, col=1
+                )
+
+                # Row 1, Col 2: L0 vs all other layers
+                l0_fig.add_trace(
+                    go.Scatter(
+                        x=act_iters[:len(l0_means)],
+                        y=l0_means,
+                        mode='lines',
+                        name='L0',
+                        line=dict(color='#e74c3c', width=3)
+                    ),
+                    row=1, col=2
+                )
+                for layer_name in layer_names:
+                    if layer_name != 'L0':
+                        means = [act[layer_name]['mean'] for act in layer_activations if layer_name in act]
+                        l0_fig.add_trace(
+                            go.Scatter(
+                                x=act_iters[:len(means)],
+                                y=means,
+                                mode='lines',
+                                name=layer_name,
+                                line=dict(width=1.5),
+                                opacity=0.6
+                            ),
+                            row=1, col=2
+                        )
+
+                # Row 2, Col 1: Layer 0 sparsity (shows constraint effectiveness)
+                l0_fig.add_trace(
+                    go.Scatter(
+                        x=act_iters[:len(l0_sparsities)],
+                        y=l0_sparsities,
+                        mode='lines',
+                        name='L0 Sparsity',
+                        line=dict(color='#9b59b6', width=3),
+                        fill='tozeroy',
+                        fillcolor='rgba(155, 89, 182, 0.2)'
+                    ),
+                    row=2, col=1
+                )
+
+                # Row 2, Col 2: Layer 0 max activation
+                l0_fig.add_trace(
+                    go.Scatter(
+                        x=act_iters[:len(l0_maxes)],
+                        y=l0_maxes,
+                        mode='lines',
+                        name='L0 Max',
+                        line=dict(color='#f39c12', width=3),
+                        fill='tozeroy',
+                        fillcolor='rgba(243, 156, 18, 0.2)'
+                    ),
+                    row=2, col=2
+                )
+
+                l0_fig.update_xaxes(title_text="Iteration", row=2, col=1)
+                l0_fig.update_xaxes(title_text="Iteration", row=2, col=2)
+                l0_fig.update_yaxes(title_text="Mean Activation", row=1, col=1)
+                l0_fig.update_yaxes(title_text="Mean Activation", row=1, col=2)
+                l0_fig.update_yaxes(title_text="Sparsity %", row=2, col=1)
+                l0_fig.update_yaxes(title_text="Max Activation", row=2, col=2)
+
+                l0_fig.update_layout(
+                    template="plotly_white",
+                    height=800,
+                    showlegend=True,
+                    title_text="<b>Layer 0 Primitive Formation Analysis</b> (256-Neuron Constraint)",
+                    title_font_size=16
+                )
+
+                charts.insert(0, dcc.Graph(figure=l0_fig, className="mb-4"))  # Put first!
+
+            # 3D Layer Activation Heatmap
+            # Create a 3D surface showing layer activations over time
+            if len(layer_names) > 0 and len(act_iters) > 10:
+                # Build matrix: layers x iterations
+                layer_means_matrix = []
+                for layer_name in layer_names:
+                    means = [act[layer_name]['mean'] for act in layer_activations if layer_name in act]
+                    layer_means_matrix.append(means)
+
+                # Create 3D surface
+                viz_3d = go.Figure(data=[go.Surface(
+                    z=layer_means_matrix,
+                    x=act_iters[:len(layer_means_matrix[0])],
+                    y=[int(ln[1:]) for ln in layer_names],  # Extract layer number from "L0", "L1", etc.
+                    colorscale='Viridis',
+                    colorbar=dict(title="Mean Activation"),
+                    hovertemplate='Layer: %{y}<br>Iteration: %{x}<br>Activation: %{z:.4f}<extra></extra>'
+                )])
+
+                viz_3d.update_layout(
+                    title="3D Layer Activation Landscape",
+                    scene=dict(
+                        xaxis_title="Iteration",
+                        yaxis_title="Layer",
+                        zaxis_title="Mean Activation",
+                        camera=dict(
+                            eye=dict(x=1.5, y=1.5, z=1.3)
+                        )
+                    ),
+                    template="plotly_white",
+                    height=600
+                )
+                charts.append(dcc.Graph(figure=viz_3d, className="mb-4"))
 
     # GPU Utilization & Memory Charts
     if gpu_utils and gpu_mems:
@@ -536,6 +787,12 @@ def layout(experiment_name: str = None, **kwargs):
                 className="p-3"
             ),
             dbc.Tab(
+                create_3d_viewer_content(experiment_path, metadata),
+                label="🧠 3D Neuron Viewer",
+                tab_id="3d-viewer",
+                className="p-3"
+            ),
+            dbc.Tab(
                 create_snapshot_analysis_tab(experiment_path, metadata),
                 label="🔬 Snapshot Analysis",
                 tab_id="snapshot-analysis",
@@ -716,3 +973,134 @@ def load_and_analyze_checkpoint(n_clicks, checkpoint_path_str):
     ])
 
     return viz_content, info_display
+
+
+@callback(
+    Output('3d-viz-content', 'children'),
+    Output('3d-layer-selector', 'max'),
+    Output('3d-layer-selector', 'marks'),
+    Input('3d-update-btn', 'n_clicks'),
+    State('3d-text-input', 'value'),
+    State('3d-layer-selector', 'value'),
+    State('3d-checkpoint-path', 'children'),
+    prevent_initial_call=True
+)
+def update_3d_visualization(n_clicks, input_text, selected_layer, checkpoint_path_str):
+    """
+    Callback to update 3D neuron visualization based on user input.
+
+    Triggered when user clicks "Update Visualization" button.
+    """
+    if not checkpoint_path_str or not input_text:
+        return [
+            dbc.Alert("Please enter text and ensure checkpoint is loaded", color="warning")
+        ], 5, {i: f'L{i}' for i in range(6)}
+
+    checkpoint_path = Path(checkpoint_path_str)
+
+    if not checkpoint_path.exists():
+        return [
+            dbc.Alert(f"Checkpoint not found: {checkpoint_path}", color="danger")
+        ], 5, {i: f'L{i}' for i in range(6)}
+
+    # Load model and capture activations
+    viewer = Live3DViewer(checkpoint_path)
+
+    if not viewer.model:
+        return [
+            dbc.Alert("Error loading model from checkpoint", color="danger")
+        ], 5, {i: f'L{i}' for i in range(6)}
+
+    # Capture activations for input text
+    layer_activations = viewer.capture_activations(input_text)
+
+    if not layer_activations:
+        return [
+            dbc.Alert("No activation data captured", color="warning")
+        ], 5, {i: f'L{i}' for i in range(6)}
+
+    # Get number of layers
+    n_layers = len(layer_activations)
+    layer_marks = {i: f'L{i}' for i in range(n_layers)}
+
+    # Clamp selected layer to valid range
+    selected_layer = min(max(0, selected_layer), n_layers - 1)
+
+    # Create visualizations
+    viz_content = []
+
+    # Add info banner
+    viz_content.append(
+        dbc.Alert([
+            html.Strong("Input: "),
+            html.Code(input_text[:100] + ("..." if len(input_text) > 100 else ""), className="text-white"),
+            html.Br(),
+            html.Small(f"Viewing Layer {selected_layer} of {n_layers} layers")
+        ], color="info", className="mb-3")
+    )
+
+    # 3D neuron visualization (main visualization)
+    viz_content.append(
+        dbc.Card([
+            dbc.CardHeader(html.H5(f"🧠 Layer {selected_layer} Neuron Activations (3D)", className="mb-0")),
+            dbc.CardBody([
+                dcc.Graph(
+                    figure=viewer.create_3d_neuron_viz(layer_activations, layer=selected_layer),
+                    config={'displayModeBar': True, 'displaylogo': False},
+                    style={'height': '600px'}
+                )
+            ])
+        ], className="mb-4")
+    )
+
+    # Layer comparison heatmap
+    viz_content.append(
+        dbc.Card([
+            dbc.CardHeader(html.H5("📊 All Layers Comparison", className="mb-0")),
+            dbc.CardBody([
+                dcc.Graph(
+                    figure=viewer.create_layer_comparison_heatmap(layer_activations),
+                    config={'displayModeBar': True, 'displaylogo': False},
+                    style={'height': '400px'}
+                )
+            ])
+        ], className="mb-4")
+    )
+
+    # Layer 0 spotlight (if viewing Layer 0)
+    if selected_layer == 0:
+        l0_data = layer_activations.get('L0', {})
+        viz_content.append(
+            dbc.Alert([
+                html.H5("⚡ Layer 0 Spotlight", className="alert-heading mb-3"),
+                html.Div([
+                    dbc.Row([
+                        dbc.Col([
+                            html.Strong("Mean Activation:"),
+                            html.P(f"{l0_data.get('mean', 0):.4f}", className="mb-0 text-primary fs-4")
+                        ], md=3),
+                        dbc.Col([
+                            html.Strong("Max Activation:"),
+                            html.P(f"{l0_data.get('max', 0):.4f}", className="mb-0 text-success fs-4")
+                        ], md=3),
+                        dbc.Col([
+                            html.Strong("Sparsity:"),
+                            html.P(f"{l0_data.get('sparsity', 0):.1f}%", className="mb-0 text-warning fs-4")
+                        ], md=3),
+                        dbc.Col([
+                            html.Strong("Active Neurons:"),
+                            html.P(f"{len([x for x in l0_data.get('activations', []) if x > 0.01])}",
+                                   className="mb-0 text-info fs-4")
+                        ], md=3),
+                    ])
+                ]),
+                html.Hr(),
+                html.P([
+                    "This is Layer 0 with the 256-neuron constraint. ",
+                    html.Strong("Strategy: " + str(viewer.config.get('layer0_strategy', 'unknown')).upper()),
+                    " - Critical for understanding primitive formation."
+                ], className="mb-0 small")
+            ], color="primary", className="mb-4")
+        )
+
+    return viz_content, n_layers - 1, layer_marks
