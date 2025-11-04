@@ -226,18 +226,254 @@ def generate_python_examples(output_dir: Path, max_files: int) -> List[Dict]:
     """Generate Python example code files."""
     examples = []
 
-    # Example 1: Algorithm implementations
-    algorithms = [
-        ("bubble_sort", "def bubble_sort(arr):\n    n = len(arr)\n    for i in range(n):\n        for j in range(0, n-i-1):\n            if arr[j] > arr[j+1]:\n                arr[j], arr[j+1] = arr[j+1], arr[j]\n    return arr\n"),
-        ("binary_search", "def binary_search(arr, target):\n    left, right = 0, len(arr) - 1\n    while left <= right:\n        mid = (left + right) // 2\n        if arr[mid] == target:\n            return mid\n        elif arr[mid] < target:\n            left = mid + 1\n        else:\n            right = mid - 1\n    return -1\n"),
-        ("quicksort", "def quicksort(arr):\n    if len(arr) <= 1:\n        return arr\n    pivot = arr[len(arr) // 2]\n    left = [x for x in arr if x < pivot]\n    middle = [x for x in arr if x == pivot]\n    right = [x for x in arr if x > pivot]\n    return quicksort(left) + middle + quicksort(right)\n"),
+    # Comprehensive Python examples covering diverse concepts
+    python_examples = [
+        # Sorting algorithms
+        ("bubble_sort", """def bubble_sort(arr):
+    n = len(arr)
+    for i in range(n):
+        for j in range(0, n-i-1):
+            if arr[j] > arr[j+1]:
+                arr[j], arr[j+1] = arr[j+1], arr[j]
+    return arr
+"""),
+        ("quicksort", """def quicksort(arr):
+    if len(arr) <= 1:
+        return arr
+    pivot = arr[len(arr) // 2]
+    left = [x for x in arr if x < pivot]
+    middle = [x for x in arr if x == pivot]
+    right = [x for x in arr if x > pivot]
+    return quicksort(left) + middle + quicksort(right)
+"""),
+        ("merge_sort", """def merge_sort(arr):
+    if len(arr) <= 1:
+        return arr
+    mid = len(arr) // 2
+    left = merge_sort(arr[:mid])
+    right = merge_sort(arr[mid:])
+    return merge(left, right)
+
+def merge(left, right):
+    result = []
+    i = j = 0
+    while i < len(left) and j < len(right):
+        if left[i] < right[j]:
+            result.append(left[i])
+            i += 1
+        else:
+            result.append(right[j])
+            j += 1
+    result.extend(left[i:])
+    result.extend(right[j:])
+    return result
+"""),
+        # Search algorithms
+        ("binary_search", """def binary_search(arr, target):
+    left, right = 0, len(arr) - 1
+    while left <= right:
+        mid = (left + right) // 2
+        if arr[mid] == target:
+            return mid
+        elif arr[mid] < target:
+            left = mid + 1
+        else:
+            right = mid - 1
+    return -1
+"""),
+        ("linear_search", """def linear_search(arr, target):
+    for i, val in enumerate(arr):
+        if val == target:
+            return i
+    return -1
+"""),
+        # Data structures
+        ("stack", """class Stack:
+    def __init__(self):
+        self.items = []
+
+    def push(self, item):
+        self.items.append(item)
+
+    def pop(self):
+        if not self.is_empty():
+            return self.items.pop()
+        return None
+
+    def peek(self):
+        if not self.is_empty():
+            return self.items[-1]
+        return None
+
+    def is_empty(self):
+        return len(self.items) == 0
+"""),
+        ("queue", """class Queue:
+    def __init__(self):
+        self.items = []
+
+    def enqueue(self, item):
+        self.items.append(item)
+
+    def dequeue(self):
+        if not self.is_empty():
+            return self.items.pop(0)
+        return None
+
+    def is_empty(self):
+        return len(self.items) == 0
+"""),
+        ("linked_list", """class Node:
+    def __init__(self, data):
+        self.data = data
+        self.next = None
+
+class LinkedList:
+    def __init__(self):
+        self.head = None
+
+    def insert(self, data):
+        new_node = Node(data)
+        new_node.next = self.head
+        self.head = new_node
+
+    def search(self, data):
+        current = self.head
+        while current:
+            if current.data == data:
+                return True
+            current = current.next
+        return False
+"""),
+        ("binary_tree", """class TreeNode:
+    def __init__(self, val):
+        self.val = val
+        self.left = None
+        self.right = None
+
+class BinaryTree:
+    def __init__(self):
+        self.root = None
+
+    def insert(self, val):
+        if not self.root:
+            self.root = TreeNode(val)
+        else:
+            self._insert_recursive(self.root, val)
+
+    def _insert_recursive(self, node, val):
+        if val < node.val:
+            if node.left is None:
+                node.left = TreeNode(val)
+            else:
+                self._insert_recursive(node.left, val)
+        else:
+            if node.right is None:
+                node.right = TreeNode(val)
+            else:
+                self._insert_recursive(node.right, val)
+"""),
+        # String processing
+        ("string_reverse", """def reverse_string(s):
+    return s[::-1]
+
+def reverse_words(sentence):
+    words = sentence.split()
+    return ' '.join(reversed(words))
+"""),
+        ("palindrome_check", """def is_palindrome(s):
+    s = ''.join(c.lower() for c in s if c.isalnum())
+    return s == s[::-1]
+"""),
+        ("count_vowels", """def count_vowels(text):
+    vowels = 'aeiouAEIOU'
+    return sum(1 for char in text if char in vowels)
+"""),
+        # Math operations
+        ("factorial", """def factorial(n):
+    if n <= 1:
+        return 1
+    return n * factorial(n - 1)
+
+def factorial_iterative(n):
+    result = 1
+    for i in range(2, n + 1):
+        result *= i
+    return result
+"""),
+        ("fibonacci", """def fibonacci(n):
+    if n <= 1:
+        return n
+    return fibonacci(n-1) + fibonacci(n-2)
+
+def fibonacci_iterative(n):
+    if n <= 1:
+        return n
+    a, b = 0, 1
+    for _ in range(2, n + 1):
+        a, b = b, a + b
+    return b
+"""),
+        ("gcd_lcm", """def gcd(a, b):
+    while b:
+        a, b = b, a % b
+    return a
+
+def lcm(a, b):
+    return abs(a * b) // gcd(a, b)
+"""),
+        ("prime_check", """def is_prime(n):
+    if n < 2:
+        return False
+    for i in range(2, int(n ** 0.5) + 1):
+        if n % i == 0:
+            return False
+    return True
+
+def sieve_of_eratosthenes(limit):
+    primes = [True] * (limit + 1)
+    primes[0] = primes[1] = False
+    for i in range(2, int(limit ** 0.5) + 1):
+        if primes[i]:
+            for j in range(i*i, limit + 1, i):
+                primes[j] = False
+    return [i for i in range(limit + 1) if primes[i]]
+"""),
+        # File I/O
+        ("file_operations", """def read_file(filename):
+    with open(filename, 'r') as f:
+        return f.read()
+
+def write_file(filename, content):
+    with open(filename, 'w') as f:
+        f.write(content)
+
+def append_file(filename, content):
+    with open(filename, 'a') as f:
+        f.write(content)
+"""),
+        ("csv_processing", """import csv
+
+def read_csv(filename):
+    data = []
+    with open(filename, 'r') as f:
+        reader = csv.reader(f)
+        for row in reader:
+            data.append(row)
+    return data
+
+def write_csv(filename, data):
+    with open(filename, 'w', newline='') as f:
+        writer = csv.writer(f)
+        writer.writerows(data)
+"""),
     ]
 
-    for i, (name, code) in enumerate(algorithms):
+    for i, (name, code) in enumerate(python_examples):
         if i >= max_files:
             break
 
-        filepath = output_dir / f"python_example_{name}.py"
+        filepath = output_dir / f"python_{name}.py"
         filepath.write_text(code, encoding='utf-8')
 
         examples.append({
@@ -255,17 +491,272 @@ def generate_cpp_examples(output_dir: Path, max_files: int) -> List[Dict]:
     """Generate C++ example code files."""
     examples = []
 
-    # Example 1: Basic data structures
+    # Comprehensive C++ examples
     cpp_examples = [
-        ("vector_basics", "#include <vector>\n#include <iostream>\n\nint main() {\n    std::vector<int> vec = {1, 2, 3, 4, 5};\n    for (int val : vec) {\n        std::cout << val << \" \";\n    }\n    return 0;\n}\n"),
-        ("linked_list", "#include <iostream>\n\nstruct Node {\n    int data;\n    Node* next;\n    Node(int val) : data(val), next(nullptr) {}\n};\n\nclass LinkedList {\npublic:\n    Node* head;\n    LinkedList() : head(nullptr) {}\n    \n    void insert(int val) {\n        Node* newNode = new Node(val);\n        newNode->next = head;\n        head = newNode;\n    }\n};\n"),
+        # Basic data structures
+        ("vector_basics", """#include <vector>
+#include <iostream>
+
+int main() {
+    std::vector<int> vec = {1, 2, 3, 4, 5};
+    for (int val : vec) {
+        std::cout << val << " ";
+    }
+    return 0;
+}
+"""),
+        ("linked_list", """#include <iostream>
+
+struct Node {
+    int data;
+    Node* next;
+    Node(int val) : data(val), next(nullptr) {}
+};
+
+class LinkedList {
+public:
+    Node* head;
+    LinkedList() : head(nullptr) {}
+
+    void insert(int val) {
+        Node* newNode = new Node(val);
+        newNode->next = head;
+        head = newNode;
+    }
+
+    bool search(int val) {
+        Node* current = head;
+        while (current != nullptr) {
+            if (current->data == val) return true;
+            current = current->next;
+        }
+        return false;
+    }
+};
+"""),
+        ("stack_implementation", """#include <iostream>
+#include <vector>
+
+template<typename T>
+class Stack {
+private:
+    std::vector<T> items;
+
+public:
+    void push(T item) {
+        items.push_back(item);
+    }
+
+    T pop() {
+        if (!items.empty()) {
+            T item = items.back();
+            items.pop_back();
+            return item;
+        }
+        throw std::runtime_error("Stack is empty");
+    }
+
+    bool isEmpty() {
+        return items.empty();
+    }
+};
+"""),
+        ("queue_implementation", """#include <iostream>
+#include <deque>
+
+template<typename T>
+class Queue {
+private:
+    std::deque<T> items;
+
+public:
+    void enqueue(T item) {
+        items.push_back(item);
+    }
+
+    T dequeue() {
+        if (!items.empty()) {
+            T item = items.front();
+            items.pop_front();
+            return item;
+        }
+        throw std::runtime_error("Queue is empty");
+    }
+
+    bool isEmpty() {
+        return items.empty();
+    }
+};
+"""),
+        # Binary tree
+        ("binary_tree", """#include <iostream>
+
+struct TreeNode {
+    int val;
+    TreeNode* left;
+    TreeNode* right;
+    TreeNode(int x) : val(x), left(nullptr), right(nullptr) {}
+};
+
+class BinaryTree {
+private:
+    TreeNode* root;
+
+    void insertRecursive(TreeNode*& node, int val) {
+        if (node == nullptr) {
+            node = new TreeNode(val);
+            return;
+        }
+        if (val < node->val)
+            insertRecursive(node->left, val);
+        else
+            insertRecursive(node->right, val);
+    }
+
+public:
+    BinaryTree() : root(nullptr) {}
+
+    void insert(int val) {
+        insertRecursive(root, val);
+    }
+};
+"""),
+        # Sorting algorithms
+        ("bubble_sort", """#include <vector>
+#include <algorithm>
+
+void bubbleSort(std::vector<int>& arr) {
+    int n = arr.size();
+    for (int i = 0; i < n; i++) {
+        for (int j = 0; j < n - i - 1; j++) {
+            if (arr[j] > arr[j + 1]) {
+                std::swap(arr[j], arr[j + 1]);
+            }
+        }
+    }
+}
+"""),
+        ("quicksort", """#include <vector>
+
+int partition(std::vector<int>& arr, int low, int high) {
+    int pivot = arr[high];
+    int i = low - 1;
+    for (int j = low; j < high; j++) {
+        if (arr[j] < pivot) {
+            i++;
+            std::swap(arr[i], arr[j]);
+        }
+    }
+    std::swap(arr[i + 1], arr[high]);
+    return i + 1;
+}
+
+void quickSort(std::vector<int>& arr, int low, int high) {
+    if (low < high) {
+        int pi = partition(arr, low, high);
+        quickSort(arr, low, pi - 1);
+        quickSort(arr, pi + 1, high);
+    }
+}
+"""),
+        # Memory management
+        ("smart_pointers", """#include <memory>
+#include <iostream>
+
+class Resource {
+public:
+    Resource() { std::cout << "Resource acquired\\n"; }
+    ~Resource() { std::cout << "Resource destroyed\\n"; }
+};
+
+void uniquePtrExample() {
+    std::unique_ptr<Resource> ptr1(new Resource());
+    // Ownership transfer
+    std::unique_ptr<Resource> ptr2 = std::move(ptr1);
+}
+
+void sharedPtrExample() {
+    std::shared_ptr<Resource> ptr1 = std::make_shared<Resource>();
+    std::shared_ptr<Resource> ptr2 = ptr1;  // Reference count: 2
+}
+"""),
+        ("dynamic_array", """#include <iostream>
+
+class DynamicArray {
+private:
+    int* data;
+    size_t size;
+    size_t capacity;
+
+public:
+    DynamicArray() : data(nullptr), size(0), capacity(0) {}
+
+    ~DynamicArray() {
+        delete[] data;
+    }
+
+    void push_back(int value) {
+        if (size >= capacity) {
+            capacity = (capacity == 0) ? 1 : capacity * 2;
+            int* newData = new int[capacity];
+            for (size_t i = 0; i < size; i++) {
+                newData[i] = data[i];
+            }
+            delete[] data;
+            data = newData;
+        }
+        data[size++] = value;
+    }
+};
+"""),
+        # Templates
+        ("template_function", """#include <iostream>
+
+template<typename T>
+T max(T a, T b) {
+    return (a > b) ? a : b;
+}
+
+template<typename T>
+void swap(T& a, T& b) {
+    T temp = a;
+    a = b;
+    b = temp;
+}
+"""),
+        ("template_class", """#include <iostream>
+
+template<typename T>
+class Container {
+private:
+    T* data;
+    size_t size;
+
+public:
+    Container(size_t s) : size(s) {
+        data = new T[size];
+    }
+
+    ~Container() {
+        delete[] data;
+    }
+
+    T& operator[](size_t index) {
+        return data[index];
+    }
+
+    size_t getSize() const {
+        return size;
+    }
+};
+"""),
     ]
 
     for i, (name, code) in enumerate(cpp_examples):
         if i >= max_files:
             break
 
-        filepath = output_dir / f"cpp_example_{name}.cpp"
+        filepath = output_dir / f"cpp_{name}.cpp"
         filepath.write_text(code, encoding='utf-8')
 
         examples.append({

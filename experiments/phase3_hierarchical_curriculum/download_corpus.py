@@ -87,6 +87,12 @@ CORPUS_BOOKS = {
         {"title": "A History of Mathematics", "author": "Florian Cajori"},
         {"title": "Introduction to Mathematical Philosophy", "author": "Bertrand Russell"},
         {"title": "The Teaching of Geometry", "author": "David Eugene Smith"},
+        # Additional Mathematics Books
+        {"title": "Calculus Made Easy", "author": "Silvanus P. Thompson"},
+        {"title": "A Course of Pure Mathematics", "author": "G. H. Hardy"},
+        {"title": "The First Six Books of the Elements of Euclid", "author": "Euclid"},
+        {"title": "Philosophiae Naturalis Principia Mathematica", "author": "Isaac Newton"},
+        {"title": "Amusements in Mathematics", "author": "Henry Ernest Dudeney"},
     ],
 
     "reason": [
@@ -95,6 +101,12 @@ CORPUS_BOOKS = {
         {"title": "The Art of Controversy", "author": "Arthur Schopenhauer"},
         {"title": "A System of Logic", "author": "John Stuart Mill"},
         {"title": "An Introduction to the Study of Philosophy", "author": "William Turner"},
+        # Additional Reasoning/Philosophy Books
+        {"title": "On Liberty", "author": "John Stuart Mill"},
+        {"title": "Leviathan", "author": "Thomas Hobbes"},
+        {"title": "Second Treatise of Government", "author": "John Locke"},
+        {"title": "The Ethics of Aristotle", "author": "Aristotle"},
+        {"title": "Tractatus Logico-Philosophicus", "author": "Ludwig Wittgenstein"},
     ],
 
     "ethics": [

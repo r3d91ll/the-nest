@@ -85,3 +85,7 @@ experiments/*/runs/
 # Python cache (comprehensive)
 **/__pycache__/
 *.pyc
+experiments/phase3_hierarchical_curriculum/data/*
+
+experiments/phase3_hierarchical_curriculum/data/CORPUS_MANIFEST.json
+experiments/phase3_hierarchical_curriculum/data/specializations/programming/PROGRAMMING_MANIFEST.json

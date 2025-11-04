@@ -1,0 +1,363 @@
+#!/usr/bin/env python3
+"""
+Populate PostgreSQL Database with 10,000 Iterations
+
+Uses the iteration constructor components to generate iterations and populate
+the bdh_phase3_pretraining database.
+
+Created: 2025-11-04
+"""
+
+import sys
+import time
+from pathlib import Path
+import psycopg2
+
+# Add parent directory to path
+sys.path.insert(0, str(Path(__file__).parent))
+
+from components.corpus_loader import CorpusLoader
+from components.text_segmenter import TextSegmenter
+from components.character_extractor import CharacterExtractor
+from components.vocabulary_extractor import VocabularyExtractor
+from components.syllable_extractor import SyllableExtractor
+from components.arithmetic_generator import ArithmeticGenerator
+from components.iteration_builder import IterationBuilder
+
+
+class DatabasePopulator:
+    """Populate database with 10,000 iterations."""
+
+    def __init__(self, db_name='bdh_phase3_pretraining', db_user='todd'):
+        """Initialize database connection."""
+        self.db_name = db_name
+        self.db_user = db_user
+        self.conn = None
+
+    def connect(self):
+        """Connect to PostgreSQL."""
+        if not self.conn or self.conn.closed:
+            self.conn = psycopg2.connect(
+                dbname=self.db_name,
+                user=self.db_user,
+                host='/var/run/postgresql'  # Unix socket
+            )
+
+    def close(self):
+        """Close database connection."""
+        if self.conn and not self.conn.closed:
+            self.conn.close()
+
+    def populate_iteration(self, iteration, cursor):
+        """
+        Insert single iteration into database.
+
+        Args:
+            iteration: Iteration composite from iteration_builder
+            cursor: PostgreSQL cursor
+
+        Returns:
+            iteration_id from database
+        """
+        # Map corpus specialization to database specialization_id
+        spec_map = {
+            'mathematics': 2,  # Mathematics
+            'reasoning': 3,    # Reason & Critical Thinking
+            'logic': 1,        # Logic
+            'os_and_code': 6,  # Programming Basics
+        }
+
+        specialization_id = None
+        is_base_corpus = True
+        if iteration.text_segment.source_file.parent.name != 'books':
+            # This is from a specialization directory
+            parent_dir = iteration.text_segment.source_file.parent.name
+            specialization_id = spec_map.get(parent_dir)
+            is_base_corpus = False
+
+        # Insert into iterations table
+        cursor.execute("""
+            INSERT INTO iterations (
+                iteration_number,
+                operation_type,
+                tracked_char_byte,
+                accumulated_count,
+                char_occurrence_count,
+                operation_result,
+                had_overflow,
+                went_negative,
+                division_floor,
+                recovery_action,
+                char_start_offset,
+                repetition_count,
+                specialization_id,
+                is_base_corpus,
+                curriculum_level
+            ) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+            RETURNING iteration_id
+        """, (
+            iteration.iteration_number,
+            iteration.arithmetic.operation_type,
+            iteration.arithmetic.tracked_char_byte,
+            iteration.arithmetic.accumulated_count,
+            iteration.arithmetic.char_occurrence_count,
+            iteration.arithmetic.operation_result,
+            iteration.arithmetic.had_overflow,
+            iteration.arithmetic.went_negative,
+            iteration.arithmetic.division_floor,
+            iteration.arithmetic.recovery_action,
+            iteration.char_start_offset % 10,  # Constrained to 0-9
+            iteration.iteration_number,  # repetition_count = iteration_number (constraint)
+            specialization_id,
+            is_base_corpus,
+            0  # curriculum_level (Phase 3 has single level)
+        ))
+
+        iteration_id = cursor.fetchone()[0]
+
+        # Insert into iteration_characters (256 rows)
+        for char in iteration.characters:
+            cursor.execute("""
+                INSERT INTO iteration_characters (
+                    iteration_id,
+                    byte_value,
+                    first_position,
+                    count_in_iteration
+                ) VALUES (%s, %s, %s, %s)
+            """, (
+                iteration_id,
+                char.byte_value,
+                char.position,
+                char.count_in_segment
+            ))
+
+        # Insert into iteration_syllables
+        for syl in iteration.syllables:
+            cursor.execute("""
+                INSERT INTO iteration_syllables (
+                    iteration_id,
+                    syllable,
+                    syllable_position,
+                    is_operation_marker,
+                    from_word
+                ) VALUES (%s, %s, %s, %s, %s)
+            """, (
+                iteration_id,
+                syl.text,
+                syl.position,
+                syl.is_operation_marker,
+                syl.from_word
+            ))
+
+        # Insert into iteration_words
+        for word in iteration.words:
+            cursor.execute("""
+                INSERT INTO iteration_words (
+                    iteration_id,
+                    word,
+                    grammar_tag,
+                    word_position
+                ) VALUES (%s, %s, %s, %s)
+            """, (
+                iteration_id,
+                word.text,
+                word.grammar_tag,
+                word.position
+            ))
+
+        # Insert into iteration_sentences
+        for sent in iteration.sentences:
+            cursor.execute("""
+                INSERT INTO iteration_sentences (
+                    iteration_id,
+                    sentence,
+                    sentence_position
+                ) VALUES (%s, %s, %s)
+            """, (
+                iteration_id,
+                sent.text,
+                sent.position
+            ))
+
+        # Insert into iteration_paragraphs
+        for para in iteration.paragraphs:
+            cursor.execute("""
+                INSERT INTO iteration_paragraphs (
+                    iteration_id,
+                    paragraph,
+                    paragraph_position
+                ) VALUES (%s, %s, %s)
+            """, (
+                iteration_id,
+                para.text,
+                para.position
+            ))
+
+        # Insert into iteration_documents
+        for doc in iteration.documents:
+            cursor.execute("""
+                INSERT INTO iteration_documents (
+                    iteration_id,
+                    document_title,
+                    source_path
+                ) VALUES (%s, %s, %s)
+            """, (
+                iteration_id,
+                doc.title,
+                str(doc.source_path)
+            ))
+
+        return iteration_id
+
+    def run(self, max_iterations=10000):
+        """
+        Main population loop.
+
+        Args:
+            max_iterations: Number of iterations to generate (default: 10,000)
+        """
+        print(f"\n{'='*70}")
+        print(f"DATABASE POPULATION - {max_iterations:,} Iterations")
+        print(f"{'='*70}")
+
+        # Initialize components
+        print("\nInitializing components...")
+        data_dir = Path(__file__).parent / "data"
+        corpus_loader = CorpusLoader(data_dir)
+        text_segmenter = TextSegmenter(target_size=512)
+        char_extractor = CharacterExtractor()
+        vocab_extractor = VocabularyExtractor()
+        syllable_extractor = SyllableExtractor()
+        arithmetic_generator = ArithmeticGenerator(initial_N=1, overflow_threshold=10000)
+
+        iteration_builder = IterationBuilder(
+            char_extractor=char_extractor,
+            vocab_extractor=vocab_extractor,
+            syllable_extractor=syllable_extractor,
+            arithmetic_generator=arithmetic_generator
+        )
+
+        # Load and segment corpus
+        print("\nLoading corpus...")
+        documents = corpus_loader.load_all()
+        print(f"  Loaded: {len(documents)} documents")
+
+        print("\nSegmenting documents...")
+        all_segments = []
+        segment_to_doc = {}
+        for doc in documents:
+            segments = text_segmenter.segment(doc)
+            for seg in segments:
+                all_segments.append(seg)
+                segment_to_doc[id(seg)] = doc
+
+        print(f"  Total segments: {len(all_segments):,}")
+
+        # Connect to database
+        print("\nConnecting to database...")
+        self.connect()
+
+        # Generate iterations
+        print(f"\n{'='*70}")
+        print("GENERATING ITERATIONS")
+        print(f"{'='*70}")
+        print(f"{'Iter':<8} {'Op':<8} {'Char':<6} {'N→':<8} {'Cnt':<5} {'N':<8} {'Segment':<40} {'Time':<8}")
+        print("-" * 110)
+
+        start_time = time.time()
+        cursor = self.conn.cursor()
+
+        try:
+            for iteration_num in range(1, max_iterations + 1):
+                iter_start = time.time()
+
+                # Cycle through segments
+                segment_index = (iteration_num - 1) % len(all_segments)
+                segment = all_segments[segment_index]
+                document = segment_to_doc[id(segment)]
+
+                # Build iteration
+                iteration = iteration_builder.build(
+                    iteration_number=iteration_num,
+                    segment=segment,
+                    document=document,
+                    specialization_id=None  # Will be determined in populate_iteration
+                )
+
+                # Populate database
+                iteration_id = self.populate_iteration(iteration, cursor)
+
+                # Commit every 100 iterations
+                if iteration_num % 100 == 0:
+                    self.conn.commit()
+
+                iter_time = time.time() - iter_start
+
+                # Print progress
+                if iteration_num <= 20 or iteration_num % 100 == 0:
+                    arith = iteration.arithmetic
+                    char_repr = chr(arith.tracked_char_byte) if 32 <= arith.tracked_char_byte < 127 else f"\\x{arith.tracked_char_byte:02x}"
+                    segment_info = f"{document.title[:35]}:{segment.char_offset}"
+
+                    print(f"{iteration_num:<8} {arith.operation_type[:7]:<8} {char_repr:<6} "
+                          f"{arith.accumulated_count:<8} {arith.char_occurrence_count:<5} "
+                          f"{arith.operation_result:<8} {segment_info:<40} {iter_time*1000:.1f}ms")
+
+                # Progress report every 1000 iterations
+                if iteration_num % 1000 == 0:
+                    elapsed = time.time() - start_time
+                    avg_time = elapsed / iteration_num
+                    remaining = (max_iterations - iteration_num) * avg_time
+
+                    print(f"\n{'─'*110}")
+                    print(f"Progress: {iteration_num:,}/{max_iterations:,} ({iteration_num/max_iterations*100:.1f}%) | "
+                          f"Elapsed: {elapsed/60:.1f}min | "
+                          f"Avg: {avg_time*1000:.1f}ms/iter | "
+                          f"ETA: {remaining/60:.1f}min")
+                    print(f"{'─'*110}\n")
+                    print(f"{'Iter':<8} {'Op':<8} {'Char':<6} {'N→':<8} {'Cnt':<5} {'N':<8} {'Segment':<40} {'Time':<8}")
+                    print("-" * 110)
+
+            # Final commit
+            self.conn.commit()
+
+        except Exception as e:
+            print(f"\n✗ Error during population: {e}")
+            self.conn.rollback()
+            raise
+
+        finally:
+            cursor.close()
+
+        total_time = time.time() - start_time
+
+        print(f"\n{'='*70}")
+        print(f"✓ COMPLETE: {max_iterations:,} iterations populated")
+        print(f"{'='*70}")
+        print(f"Total time:    {total_time/60:.2f}min ({total_time:.1f}s)")
+        print(f"Avg per iter:  {total_time/max_iterations*1000:.2f}ms")
+        print(f"Throughput:    {max_iterations/total_time:.1f} iter/s")
+        print(f"\nDatabase: {self.db_name}")
+
+
+if __name__ == "__main__":
+    import argparse
+
+    parser = argparse.ArgumentParser(description="Populate PostgreSQL with 10,000 iterations")
+    parser.add_argument('--max-iters', type=int, default=10000,
+                        help='Number of iterations to generate (default: 10,000)')
+    parser.add_argument('--db-name', type=str, default='bdh_phase3_pretraining',
+                        help='Database name (default: bdh_phase3_pretraining)')
+    parser.add_argument('--db-user', type=str, default='todd',
+                        help='Database user (default: todd)')
+
+    args = parser.parse_args()
+
+    populator = DatabasePopulator(db_name=args.db_name, db_user=args.db_user)
+
+    try:
+        populator.run(max_iterations=args.max_iters)
+    finally:
+        populator.close()
+
+    print("\n✓ All operations complete")

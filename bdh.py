@@ -16,6 +16,7 @@ class BDHConfig:
     n_head: int = 4
     mlp_internal_dim_multiplier: int = 128
     vocab_size: int = 256
+    layer0_constraint_enabled: bool = True  # Layer 0: 256 center neurons (brainstem)
 
 
 def get_freqs(n, theta, dtype):
@@ -127,7 +128,7 @@ class BDH(nn.Module):
             # Layer 0 Primitive Constraint: "Brainstem Architecture"
             # Force all information through 256 center neurons at Layer 0
             # See LAYER0_PRIMITIVE_CONSTRAINT.md for full rationale
-            if level == 0:
+            if level == 0 and C.layer0_constraint_enabled:
                 # N = neurons per head (e.g., 8192 for 1024D×128 config)
                 # Constrain to center 256 neurons (bullseye)
                 center_start = (N - 256) // 2
