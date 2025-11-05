@@ -13,6 +13,7 @@ Usage:
 from pathlib import Path
 from typing import Dict, Optional, Any, List
 import sys
+import dataclasses
 import torch
 import torch.nn as nn
 from dash import html
@@ -202,15 +203,22 @@ class CheckpointAnalyzer:
         config = self._current_checkpoint.get('config', {})
         model_config = self._current_checkpoint.get('model_config', config)
 
+        # Convert BDHConfig dataclass to dict if needed
+        if isinstance(model_config, BDHConfig):
+            model_config = dataclasses.asdict(model_config)
+
         # If config exists and has values, use it
-        if model_config and any(k in model_config for k in ['n_layer', 'n_embd', 'vocab_size']):
+        if model_config and isinstance(model_config, dict) and any(k in model_config for k in ['n_layer', 'n_embd', 'vocab_size']):
             return {
                 'n_layer': model_config.get('n_layer', 16),
                 'n_embd': model_config.get('n_embd', 1024),
                 'n_head': model_config.get('n_head', 16),
                 'vocab_size': model_config.get('vocab_size', 50257),
                 'block_size': model_config.get('block_size', 1024),
-                'mlp_internal_dim_multiplier': model_config.get('mlp_internal_dim_multiplier', 4)
+                'mlp_internal_dim_multiplier': model_config.get('mlp_internal_dim_multiplier', 4),
+                'layer0_constraint_enabled': model_config.get('layer0_constraint_enabled', True),
+                'layer0_strategy': model_config.get('layer0_strategy', 'spiral'),
+                'dropout': model_config.get('dropout', 0.1)
             }
 
         # Fallback: Infer config from state_dict
@@ -349,7 +357,9 @@ class CheckpointAnalyzer:
                 n_head=self._model_config['n_head'],
                 vocab_size=self._model_config['vocab_size'],
                 mlp_internal_dim_multiplier=self._model_config['mlp_internal_dim_multiplier'],
-                dropout=self._model_config.get('dropout', 0.1)
+                dropout=self._model_config.get('dropout', 0.1),
+                layer0_constraint_enabled=self._model_config.get('layer0_constraint_enabled', True),
+                layer0_strategy=self._model_config.get('layer0_strategy', 'spiral')
             )
 
             # Instantiate model

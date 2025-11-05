@@ -16,7 +16,15 @@ pip-delete-this-directory.txt
 .pytest_cache/
 
 # Training datasets (large files)
-training-datasets/
+training-datasets/arc
+training-datasets/arithmetic
+training-datasets/audio
+training-datasets/gsm9k
+training-datasets/images
+training-datasets/MATH 
+training-datasets/math-primitives
+training-datasets/progressive_texts
+training-datasets/python_examples
 ARC-AGI/
 
 # Experiment models and results (large files)
