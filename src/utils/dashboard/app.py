@@ -57,6 +57,11 @@ navbar = dbc.Navbar(
                     dbc.NavItem(dbc.NavLink("Pedagogies", href="/pedagogies")),
                     dbc.NavItem(dbc.NavLink("Models", href="/models")),
                     dbc.NavItem(dbc.NavLink(
+                        [html.I(className="bi bi-lightbulb me-1"), "Grokking"],
+                        href="/grokking",
+                        className="text-info"
+                    )),
+                    dbc.NavItem(dbc.NavLink(
                         [html.I(className="bi bi-plus-circle me-1"), "Create"],
                         href="/create",
                         className="text-success"

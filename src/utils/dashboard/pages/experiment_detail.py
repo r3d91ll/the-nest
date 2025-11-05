@@ -29,7 +29,13 @@ from components.live_metrics import (
     create_gpu_memory_chart,
     create_system_resources_chart,
     create_cross_modal_alignment_chart,
-    create_level_progression_chart
+    create_level_progression_chart,
+    create_gradient_norm_chart,
+    create_gpu_temperature_chart,
+    create_gpu_power_chart,
+    create_gpu_utilization_chart,
+    create_learning_rate_chart,
+    create_convergence_chart
 )
 from components.grokking_metrics import (
     GrokkingMetricsVisualizer,
@@ -145,8 +151,8 @@ def create_documentation_tab(experiment_path: Path) -> html.Div:
     ])
 
 
-def load_metrics_data(metrics_file: Path) -> List[Dict]:
-    """Load and parse metrics from JSONL file."""
+def load_metrics_data(metrics_file: Path, max_points: int = 10000) -> List[Dict]:
+    """Load and parse metrics from JSONL file (limited to most recent points)."""
     metrics = []
     try:
         with open(metrics_file, 'r') as f:
@@ -155,6 +161,11 @@ def load_metrics_data(metrics_file: Path) -> List[Dict]:
                     metrics.append(json.loads(line.strip()))
                 except json.JSONDecodeError:
                     continue
+
+        # Limit to most recent max_points to prevent memory issues and infinite chart growth
+        if len(metrics) > max_points:
+            metrics = metrics[-max_points:]
+
     except Exception as e:
         print(f"Error loading metrics: {e}")
     return metrics
@@ -165,12 +176,20 @@ def create_metrics_charts(metrics_data: List[Dict]) -> List:
     if not metrics_data:
         return [html.P("No metrics data available", className="text-muted")]
 
-    # Extract data
-    iterations = [m.get('iteration', 0) for m in metrics_data]
+    # Extract data (build x and y together with same filter to ensure alignment!)
+    loss_iterations = [m.get('iteration', 0) for m in metrics_data if 'loss' in m]
     losses = [m.get('loss') for m in metrics_data if 'loss' in m]
+
+    lr_iterations = [m.get('iteration', 0) for m in metrics_data if 'lr' in m]
     lrs = [m.get('lr') for m in metrics_data if 'lr' in m]
-    convergence_pcts = [m.get('convergence_pct', 0) for m in metrics_data]
+
+    conv_iterations = [m.get('iteration', 0) for m in metrics_data if 'convergence_pct' in m]
+    convergence_pcts = [m.get('convergence_pct', 0) for m in metrics_data if 'convergence_pct' in m]
+
+    gpu_util_iterations = [m.get('iteration', 0) for m in metrics_data if 'gpu_util' in m]
     gpu_utils = [m.get('gpu_util') for m in metrics_data if 'gpu_util' in m]
+
+    gpu_mem_iterations = [m.get('iteration', 0) for m in metrics_data if 'gpu_mem_used' in m]
     gpu_mems = [m.get('gpu_mem_used') for m in metrics_data if 'gpu_mem_used' in m]
 
     # Extract layer activations
@@ -182,7 +201,7 @@ def create_metrics_charts(metrics_data: List[Dict]) -> List:
     if losses:
         loss_fig = go.Figure()
         loss_fig.add_trace(go.Scatter(
-            x=iterations[:len(losses)],
+            x=loss_iterations,
             y=losses,
             mode='lines',
             name='Training Loss',
@@ -202,7 +221,7 @@ def create_metrics_charts(metrics_data: List[Dict]) -> List:
     if convergence_pcts and any(c > 0 for c in convergence_pcts):
         conv_fig = go.Figure()
         conv_fig.add_trace(go.Scatter(
-            x=iterations[:len(convergence_pcts)],
+            x=conv_iterations,
             y=convergence_pcts,
             mode='lines',
             name='Convergence %',
@@ -453,7 +472,7 @@ def create_metrics_charts(metrics_data: List[Dict]) -> List:
 
         gpu_fig.add_trace(
             go.Scatter(
-                x=iterations[:len(gpu_utils)],
+                x=gpu_util_iterations,
                 y=gpu_utils,
                 mode='lines',
                 name='GPU Util',
@@ -464,7 +483,7 @@ def create_metrics_charts(metrics_data: List[Dict]) -> List:
 
         gpu_fig.add_trace(
             go.Scatter(
-                x=iterations[:len(gpu_mems)],
+                x=gpu_mem_iterations,
                 y=gpu_mems,
                 mode='lines',
                 name='GPU Mem',
@@ -487,9 +506,9 @@ def create_metrics_charts(metrics_data: List[Dict]) -> List:
         charts.append(dcc.Graph(figure=gpu_fig, className="mb-4"))
 
     # Summary stats
-    if losses and iterations:
+    if losses and loss_iterations:
         latest_loss = losses[-1]
-        latest_iter = iterations[len(losses)-1]
+        latest_iter = loss_iterations[-1]
         min_loss = min(losses)
         avg_loss = sum(losses) / len(losses)
 
@@ -708,8 +727,29 @@ def create_live_monitor_tab(experiment_path: Path, metadata: Dict) -> html.Div:
             # Training Metrics Tab
             dbc.Tab(
                 html.Div([
-                    dcc.Graph(figure=create_loss_curve(metrics_data), className="mb-4"),
-                    dcc.Graph(figure=create_level_progression_chart(metrics_data, level_names), className="mb-4")
+                    html.H5("Training Loss", className="mt-3 mb-3"),
+                    dcc.Graph(
+                        figure=create_loss_curve(metrics_data),
+                        className="mb-4",
+                        config={'staticPlot': True, 'displayModeBar': False}
+                    ),
+
+                    html.H5("Convergence & Stability", className="mt-4 mb-3"),
+                    dcc.Graph(
+                        figure=create_convergence_chart(metrics_data),
+                        className="mb-4",
+                        config={'staticPlot': True, 'displayModeBar': False},
+                        style={'height': '400px', 'width': '100%'}
+                    ),
+
+                    html.H5("Gradient Norm", className="mt-4 mb-3"),
+                    dcc.Graph(figure=create_gradient_norm_chart(metrics_data), className="mb-4"),
+
+                    html.H5("Curriculum Progression", className="mt-4 mb-3"),
+                    dcc.Graph(figure=create_level_progression_chart(metrics_data, level_names), className="mb-4"),
+
+                    html.H5("Learning Rate", className="mt-4 mb-3"),
+                    dcc.Graph(figure=create_learning_rate_chart(metrics_data), className="mb-4"),
                 ], className="p-3"),
                 label="📈 Training Metrics",
                 tab_id="training-metrics"
@@ -718,7 +758,25 @@ def create_live_monitor_tab(experiment_path: Path, metadata: Dict) -> html.Div:
             # System Resources Tab
             dbc.Tab(
                 html.Div([
-                    dcc.Graph(figure=create_gpu_memory_chart(metrics_data), className="mb-4"),
+                    html.H5("GPU Metrics", className="mt-3 mb-3"),
+                    dbc.Row([
+                        dbc.Col([
+                            dcc.Graph(figure=create_gpu_utilization_chart(metrics_data), className="mb-4")
+                        ], md=6),
+                        dbc.Col([
+                            dcc.Graph(figure=create_gpu_memory_chart(metrics_data), className="mb-4")
+                        ], md=6),
+                    ]),
+                    dbc.Row([
+                        dbc.Col([
+                            dcc.Graph(figure=create_gpu_temperature_chart(metrics_data), className="mb-4")
+                        ], md=6),
+                        dbc.Col([
+                            dcc.Graph(figure=create_gpu_power_chart(metrics_data), className="mb-4")
+                        ], md=6),
+                    ]),
+
+                    html.H5("CPU & RAM", className="mt-4 mb-3"),
                     dcc.Graph(figure=create_system_resources_chart(metrics_data), className="mb-4")
                 ], className="p-3"),
                 label="💻 System Resources",
@@ -742,13 +800,15 @@ def create_live_monitor_tab(experiment_path: Path, metadata: Dict) -> html.Div:
             ),
         ], id="metrics-subtabs", active_tab="training-metrics"),
 
-        # Auto-refresh if running
-        dcc.Interval(
-            id='metrics-refresh-interval',
-            interval=10*1000,  # 10 seconds
-            n_intervals=0,
-            disabled=(metadata['status'] != 'RUNNING')
-        ) if metadata['status'] == 'RUNNING' else html.Div()
+        # Auto-refresh disabled - reload page manually to see updates
+        # TODO: Implement proper callback-based refresh to prevent page duplication
+        # dcc.Interval(
+        #     id='metrics-refresh-interval',
+        #     interval=10*1000,  # 10 seconds
+        #     n_intervals=0,
+        #     disabled=(metadata['status'] != 'RUNNING')
+        # ) if metadata['status'] == 'RUNNING' else html.Div()
+        html.Div()
     ])
 
 

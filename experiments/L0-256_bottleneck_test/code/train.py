@@ -17,6 +17,8 @@ import json
 import time
 import argparse
 import numpy as np
+import subprocess
+import psutil
 from pathlib import Path
 from datetime import datetime
 import sys
@@ -325,23 +327,113 @@ def train():
         optimizer.step()
 
         # Track loss for convergence
-        loss_history.append(loss.item())
+        train_loss = loss.item()
+        loss_history.append(train_loss)
+
+        # Calculate validation loss every 10 iterations (for grokking detection)
+        if iteration % 10 == 0:
+            model.eval()
+            with torch.no_grad():
+                val_x, val_y, _ = dataset.get_batch()
+                _, val_loss_tensor = model(val_x, val_y)
+                val_loss = val_loss_tensor.item()
+            model.train()
+        else:
+            val_loss = None
 
         # Logging
         if iteration % 100 == 0:
             elapsed = time.time() - start_time
-            print(f"Iter {iteration:6d} | Level {current_level} | Loss: {loss.item():.4f} | Time: {elapsed:.1f}s")
+            val_str = f" | Val Loss: {val_loss:.4f}" if val_loss is not None else ""
+            print(f"Iter {iteration:6d} | Level {current_level} | Train Loss: {train_loss:.4f}{val_str} | Time: {elapsed:.1f}s")
 
         # Log metrics for dashboard
         if iteration % 10 == 0:  # Log frequently for dashboard
+            # Get GPU metrics
+            try:
+                result = subprocess.run(
+                    ['nvidia-smi', '--query-gpu=utilization.gpu,memory.used,memory.total,temperature.gpu,power.draw',
+                     '--format=csv,noheader,nounits'],
+                    capture_output=True, text=True, timeout=2
+                )
+                if result.returncode == 0:
+                    gpu_data = result.stdout.strip().split(',')
+                    gpu_util = float(gpu_data[0])
+                    gpu_mem_used = float(gpu_data[1])
+                    gpu_mem_total = float(gpu_data[2])
+                    gpu_temp = float(gpu_data[3])
+                    gpu_power = float(gpu_data[4])
+                else:
+                    gpu_util = gpu_mem_used = gpu_mem_total = gpu_temp = gpu_power = 0
+            except Exception:
+                gpu_util = gpu_mem_used = gpu_mem_total = gpu_temp = gpu_power = 0
+
+            # Get system metrics
+            cpu_percent = psutil.cpu_percent(interval=None)
+            ram_percent = psutil.virtual_memory().percent
+            ram_used_gb = psutil.virtual_memory().used / (1024**3)
+            ram_total_gb = psutil.virtual_memory().total / (1024**3)
+
+            # Calculate gradient norm
+            total_norm = 0.0
+            for p in model.parameters():
+                if p.grad is not None:
+                    param_norm = p.grad.data.norm(2)
+                    total_norm += param_norm.item() ** 2
+            gradient_norm = total_norm ** 0.5
+
+            # Calculate convergence percentage (starts tracking after CONVERGENCE_START_ITER)
+            convergence_pct = 0.0
+            if iteration > CONVERGENCE_START_ITER and len(loss_history) >= 2 * CONVERGENCE_WINDOW:
+                recent_losses = loss_history[-CONVERGENCE_WINDOW:]
+                older_losses = loss_history[-2*CONVERGENCE_WINDOW:-CONVERGENCE_WINDOW]
+                recent_loss = np.mean(recent_losses)
+                older_loss = np.mean(older_losses)
+
+                if older_loss > 0:
+                    loss_change = abs(recent_loss - older_loss) / older_loss
+                    # Convergence percentage: 0% = high change, 100% = no change
+                    # loss_change of 0.05 (5%) = 95% converged
+                    convergence_pct = max(0, min(100, (1 - loss_change / CONVERGENCE_THRESHOLD) * 100))
+
+                    # Also calculate stability (coefficient of variation)
+                    recent_std = np.std(recent_losses)
+                    recent_cv = recent_std / recent_loss if recent_loss > 0 else float('inf')
+                    stability_pct = max(0, min(100, (1 - recent_cv / STABILITY_THRESHOLD) * 100))
+                else:
+                    stability_pct = 0.0
+            else:
+                stability_pct = 0.0
+
+            metrics_dict = {
+                'iteration': iteration,
+                'timestamp': time.time(),
+                'loss': train_loss,  # Keep for backward compatibility
+                'train_loss': train_loss,  # NEW: For grokking detection
+                'current_level': current_level,
+                'learning_rate': LEARNING_RATE,
+                'gradient_norm': gradient_norm,
+                'convergence_pct': convergence_pct,
+                'stability_pct': stability_pct,
+                # GPU metrics
+                'gpu_util': gpu_util,
+                'gpu_mem_used': gpu_mem_used,
+                'gpu_mem_total': gpu_mem_total,
+                'gpu_temp': gpu_temp,
+                'gpu_power': gpu_power,
+                # System metrics
+                'cpu_percent': cpu_percent,
+                'ram_percent': ram_percent,
+                'ram_used_gb': ram_used_gb,
+                'ram_total_gb': ram_total_gb,
+            }
+
+            # Add val_loss if we calculated it this iteration (for grokking detection)
+            if val_loss is not None:
+                metrics_dict['val_loss'] = val_loss
+
             with open(metrics_file, 'a') as f:
-                json.dump({
-                    'iteration': iteration,
-                    'timestamp': time.time(),
-                    'loss': loss.item(),
-                    'current_level': current_level,
-                    'learning_rate': LEARNING_RATE,
-                }, f)
+                json.dump(metrics_dict, f)
                 f.write('\n')
 
         # Save checkpoint
