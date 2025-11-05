@@ -18,12 +18,27 @@ from dash.exceptions import PreventUpdate
 import plotly.graph_objects as go
 from plotly.subplots import make_subplots
 
-# Import checkpoint analyzer and 3D viewer
+# Import components
 import sys
 from pathlib import Path as PathlibPath
 sys.path.insert(0, str(PathlibPath(__file__).parent.parent))
 from components.checkpoint_analyzer import CheckpointAnalyzer
 from components.live_3d_viewer import Live3DViewer, create_3d_viewer_content
+from components.live_metrics import (
+    create_loss_curve,
+    create_gpu_memory_chart,
+    create_system_resources_chart,
+    create_cross_modal_alignment_chart,
+    create_level_progression_chart
+)
+from components.grokking_metrics import (
+    GrokkingMetricsVisualizer,
+    detect_gap_collapse,
+    detect_plateau_drop,
+    detect_sustained_improvement,
+    detect_cross_modal_transfer,
+    detect_statistical_stability
+)
 
 # Register this page with path parameter
 dash.register_page(__name__, path_template='/experiment/<experiment_name>', title='Experiment Detail')
@@ -498,8 +513,159 @@ def create_metrics_charts(metrics_data: List[Dict]) -> List:
     return charts
 
 
+def create_grokking_content(metrics_data: List[Dict], grokking_viz: GrokkingMetricsVisualizer) -> html.Div:
+    """
+    Create grokking detection visualizations.
+
+    Handles experiments both with and without validation data.
+    For experiments without val_loss, shows a friendly message.
+    """
+    # Check if we have the necessary data for grokking detection
+    if not metrics_data or len(metrics_data) < 50:
+        return html.Div([
+            html.H5("Grokking Detection Metrics", className="mb-3"),
+            dbc.Alert([
+                html.H5("Insufficient Data", className="alert-heading"),
+                html.P("Grokking detection requires at least 50 iterations of training data."),
+                html.P(f"Current iterations: {len(metrics_data)}", className="mb-0")
+            ], color="info")
+        ], className="p-3")
+
+    # Extract data
+    has_val_loss = any('val_loss' in m for m in metrics_data)
+
+    if not has_val_loss:
+        return html.Div([
+            html.H5("Grokking Detection Metrics", className="mb-3"),
+            dbc.Alert([
+                html.H5("Validation Data Not Available", className="alert-heading"),
+                html.P("This experiment does not track validation loss, which is required for grokking detection."),
+                html.P("Grokking detection requires:"),
+                html.Ul([
+                    html.Li("Training loss (train_loss)"),
+                    html.Li("Validation loss (val_loss)"),
+                    html.Li("Optional: Cross-modal metrics (l3_metrics)")
+                ]),
+                html.P("To enable grokking detection, modify the training script to log validation metrics.",
+                       className="mb-0")
+            ], color="warning")
+        ], className="p-3")
+
+    # Extract time series data
+    iterations = [m['iteration'] for m in metrics_data]
+    train_loss = [m.get('train_loss', m.get('loss', 0)) for m in metrics_data]
+    val_loss = [m.get('val_loss', 0) for m in metrics_data]
+
+    # Run grokking detection
+    criteria = {}
+    score = 0
+
+    # Criterion 1: Gap collapse
+    gap_detected = detect_gap_collapse(train_loss, val_loss)
+    criteria['Gap Collapse'] = gap_detected
+    if gap_detected:
+        score += 1
+
+    # Criterion 2: Plateau → drop
+    plateau_detected, plateaus, drops = detect_plateau_drop(val_loss)
+    criteria['Plateau → Drop'] = plateau_detected
+    if plateau_detected:
+        score += 1
+
+    # Criterion 3: Sustained improvement
+    sustained_detected, slope, r_squared, trend_line = detect_sustained_improvement(val_loss)
+    criteria['Sustained Improvement'] = sustained_detected
+    if sustained_detected:
+        score += 1
+
+    # Criterion 4: Cross-modal transfer (if available)
+    has_cross_modal = any('l3_metrics' in m for m in metrics_data)
+    if has_cross_modal:
+        l3_metrics = [m.get('l3_metrics', {}) for m in metrics_data]
+        transfer_detected, improvements = detect_cross_modal_transfer(l3_metrics)
+        criteria['Cross-Modal Transfer'] = transfer_detected
+        if transfer_detected:
+            score += 1
+    else:
+        criteria['Cross-Modal Transfer'] = False
+
+    # Criterion 5: Statistical stability
+    stable, current_cv = detect_statistical_stability(val_loss)
+    criteria['Statistical Stability'] = stable
+    if stable:
+        score += 1
+
+    # Build visualization content
+    content = html.Div([
+        html.H5("Grokking Detection Metrics", className="mb-3"),
+        html.P("5-criteria grokking detection system tracks phase transitions from memorization to generalization.",
+               className="mb-4"),
+
+        # Grokking score banner
+        grokking_viz.create_grokking_score_banner(criteria, score),
+
+        # Criterion cards
+        html.Div([
+            grokking_viz.create_criterion_card(
+                "Gap Collapse",
+                criteria['Gap Collapse'],
+                val_loss[-1] - train_loss[-1] if len(val_loss) > 0 and len(train_loss) > 0 else None,
+                "Val loss - Train loss < 0.05"
+            ),
+            grokking_viz.create_criterion_card(
+                "Plateau → Drop",
+                criteria['Plateau → Drop'],
+                None,
+                f"{len(drops)} drop events detected" if drops else "No sudden drops"
+            ),
+            grokking_viz.create_criterion_card(
+                "Sustained Improvement",
+                criteria['Sustained Improvement'],
+                slope if sustained_detected else None,
+                f"R² = {r_squared:.3f}" if sustained_detected else "No clear trend"
+            ),
+            grokking_viz.create_criterion_card(
+                "Cross-Modal Transfer",
+                criteria['Cross-Modal Transfer'],
+                None,
+                "All modalities improved" if criteria['Cross-Modal Transfer'] else "Not available or not met"
+            ),
+            grokking_viz.create_criterion_card(
+                "Statistical Stability",
+                criteria['Statistical Stability'],
+                current_cv,
+                f"CV = {current_cv:.4f}" if current_cv != float('inf') else "Insufficient data"
+            )
+        ], style={'display': 'flex', 'flexWrap': 'wrap', 'gap': '10px'}, className="mb-4"),
+
+        # Individual plots
+        html.H5("Detailed Metrics", className="mb-3 mt-4"),
+
+        grokking_viz.create_gap_collapse_plot(iterations, train_loss, val_loss),
+
+        grokking_viz.create_plateau_drop_plot(iterations, val_loss, plateaus, drops),
+
+        grokking_viz.create_sustained_improvement_plot(
+            iterations, val_loss,
+            trend_line if sustained_detected else None,
+            slope if sustained_detected else None,
+            r_squared if sustained_detected else None
+        ),
+
+        grokking_viz.create_stability_plot(iterations, val_loss),
+
+        # Cross-modal plot (if available)
+        grokking_viz.create_cross_modal_plot(iterations, l3_metrics) if has_cross_modal else html.Div([
+            dbc.Alert("Cross-modal metrics not available for this experiment.", color="info", className="mt-3")
+        ])
+
+    ], className="p-3")
+
+    return content
+
+
 def create_live_monitor_tab(experiment_path: Path, metadata: Dict) -> html.Div:
-    """Create the Live Monitor tab content."""
+    """Create the Live Monitor tab content with all visualizations."""
 
     if metadata['status'] == 'DESIGN_ONLY':
         return dbc.Alert([
@@ -520,8 +686,13 @@ def create_live_monitor_tab(experiment_path: Path, metadata: Dict) -> html.Div:
     # Parse metrics data
     metrics_data = load_metrics_data(metrics_file)
 
-    # Create charts
-    charts = create_metrics_charts(metrics_data)
+    # Load config for level names
+    config = metadata.get('config', {})
+    curriculum = config.get('curriculum', {})
+    level_names = {int(k): v.get('name', f'Level {k}') for k, v in curriculum.items()} if curriculum else {}
+
+    # Initialize grokking visualizer
+    grokking_viz = GrokkingMetricsVisualizer()
 
     return html.Div([
         html.H5(f"Run: {latest_run.name}", className="mb-3"),
@@ -532,8 +703,44 @@ def create_live_monitor_tab(experiment_path: Path, metadata: Dict) -> html.Div:
             f"Status: {metadata['status']}"
         ], color="success" if metadata['status'] == 'RUNNING' else "secondary", className="mb-3"),
 
-        # Metrics charts
-        html.Div(charts),
+        # Sub-tabs for different metrics categories
+        dbc.Tabs([
+            # Training Metrics Tab
+            dbc.Tab(
+                html.Div([
+                    dcc.Graph(figure=create_loss_curve(metrics_data), className="mb-4"),
+                    dcc.Graph(figure=create_level_progression_chart(metrics_data, level_names), className="mb-4")
+                ], className="p-3"),
+                label="📈 Training Metrics",
+                tab_id="training-metrics"
+            ),
+
+            # System Resources Tab
+            dbc.Tab(
+                html.Div([
+                    dcc.Graph(figure=create_gpu_memory_chart(metrics_data), className="mb-4"),
+                    dcc.Graph(figure=create_system_resources_chart(metrics_data), className="mb-4")
+                ], className="p-3"),
+                label="💻 System Resources",
+                tab_id="system-resources"
+            ),
+
+            # Cross-Modal Alignment Tab
+            dbc.Tab(
+                html.Div([
+                    dcc.Graph(figure=create_cross_modal_alignment_chart(metrics_data), className="mb-4")
+                ], className="p-3"),
+                label="🔄 Cross-Modal",
+                tab_id="cross-modal"
+            ),
+
+            # Grokking Metrics Tab
+            dbc.Tab(
+                create_grokking_content(metrics_data, grokking_viz),
+                label="🧠 Grokking",
+                tab_id="grokking"
+            ),
+        ], id="metrics-subtabs", active_tab="training-metrics"),
 
         # Auto-refresh if running
         dcc.Interval(

@@ -1,0 +1,63 @@
+{
+  "total_words": 2560,
+  "total_occurrences": 108336,
+  "top_10_words": [
+    {
+      "word": "the",
+      "count": 6572,
+      "syllables": "the"
+    },
+    {
+      "word": "and",
+      "count": 3484,
+      "syllables": "a n d"
+    },
+    {
+      "word": "to",
+      "count": 2916,
+      "syllables": "t o"
+    },
+    {
+      "word": "a",
+      "count": 2528,
+      "syllables": "a"
+    },
+    {
+      "word": "it",
+      "count": 2368,
+      "syllables": "i t"
+    },
+    {
+      "word": "she",
+      "count": 2196,
+      "syllables": "s he"
+    },
+    {
+      "word": "i",
+      "count": 2092,
+      "syllables": "i"
+    },
+    {
+      "word": "of",
+      "count": 2056,
+      "syllables": "o f"
+    },
+    {
+      "word": "said",
+      "count": 1840,
+      "syllables": "sai d"
+    },
+    {
+      "word": "alice",
+      "count": 1584,
+      "syllables": "a li ce"
+    }
+  ],
+  "syllable_distribution": {
+    "1_syllable": 197,
+    "2_syllables": 1071,
+    "3_syllables": 1043,
+    "4_syllables": 214,
+    "5+_syllables": 35
+  }
+}

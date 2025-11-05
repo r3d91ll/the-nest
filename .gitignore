@@ -21,11 +21,23 @@ training-datasets/arithmetic
 training-datasets/audio
 training-datasets/gsm9k
 training-datasets/images
-training-datasets/MATH 
+training-datasets/MATH
 training-datasets/math-primitives
 training-datasets/progressive_texts
 training-datasets/python_examples
 ARC-AGI/
+
+# Pedagogy data files (large, generated)
+training-datasets/pedagogies/compositional/
+training-datasets/pedagogies/separated/
+training-datasets/pedagogies/level1_kitchen_sink/data/
+training-datasets/pedagogies/level2_flash_cards/data/
+training-datasets/pedagogies/L3-L5_easypeasy/
+
+# Keep pedagogy generation scripts and small foundation
+!training-datasets/pedagogies/*.py
+!training-datasets/pedagogies/*.md
+!training-datasets/pedagogies/correct_foundation/
 
 # Experiment models and results (large files)
 experiments/*/models/
@@ -88,6 +100,7 @@ benchmarks/*/data/
 
 # Experiment runs (metrics, checkpoints, outputs)
 experiments/*/runs/
+experiments/*/runs/**
 *.jsonl
 
 # Python cache (comprehensive)

@@ -147,10 +147,11 @@ BDH/
 │   ├── analysis/                # Analysis tools (Conveyance metrics)
 │   └── utils/                   # Shared utilities
 │       ├── experiment_utils.py  # Clean-start, README generation
-│       └── dashboard/           # Centralized monitoring (NEW: 2025-11-02)
-│           ├── live_monitor.py     # Port 8049/8050: Per-experiment monitor
-│           ├── gallery.py          # Port 8051: Multi-experiment gallery
-│           └── components/
+│       └── dashboard/           # Unified Dashboard (2025-11-05)
+│           ├── app.py              # Port 8080: Unified multi-page dashboard
+│           ├── pages/              # Dashboard pages (home, experiment detail, create)
+│           └── components/         # Reusable components
+│               ├── experiment_card.py    # Experiment discovery
 │               ├── experiment_config.py  # Dynamic config loader
 │               ├── live_metrics.py       # Metrics charts
 │               └── live_viz_3d.py        # 3D visualizations
@@ -212,26 +213,27 @@ source venv/bin/activate
 # Run training (from repository root)
 python experiments/{experiment_name}/code/train.py --clean-start
 
-# Launch live monitor for running experiment
-python -m src.utils.dashboard.live_monitor --auto --port 8050
-
-# Browse all experiments
-python -m src.utils.dashboard.gallery --port 8051
+# Launch unified dashboard (browse and monitor all experiments)
+python -m src.utils.dashboard.app --port 8080
 ```
 
-### Dashboard System (Centralized)
+### Unified Dashboard
 
-**Location**: `src/utils/dashboard/` (moved from root `dashboard/` on 2025-11-02)
+**Location**: `src/utils/dashboard/app.py` (unified on 2025-11-05)
+
+**Port**: 8080 (default)
 
 **Features**:
 
-- Auto-detects model architecture from `config.json` (no hardcoding!)
-- Dynamic layer visualization (adapts to 6-layer or 16-layer models)
-- Auto-selects available port (8049 or 8050)
-- Real-time metrics: loss, GPU, cross-modal alignment
-- 3D architecture visualization
+- 🏠 **Experiment Gallery**: Browse all experiments with auto-discovery
+- 📊 **Live Monitoring**: Real-time metrics, loss curves, GPU usage
+- 📖 **Documentation**: Experiment READMEs, analysis reports, figures
+- 🧬 **3D Visualization**: Dynamic model architecture (adapts to 6/16/32 layer models)
+- ➕ **Creation Wizard**: Create new experiments (future)
+- 📁 **Dataset/Pedagogy Management**: Browse and manage training resources (future)
+- 🤖 **Model Gallery**: View and reuse trained models (future)
 
-**Integration**: See `src/utils/dashboard/INTEGRATION_GUIDE.md`
+**Access**: http://localhost:8080
 
 ## Experiment Workflow (MANDATORY)
 
@@ -258,9 +260,9 @@ Before writing ANY code:
   - Expected outcomes and success metrics
   - Hardware configuration (GPU, port)
 - [ ] Dashboard integration:
-  - Port auto-selected (8049 or 8050)
-  - Dashboard auto-detects architecture from `config.json`
-  - Launch script includes 480-second delay
+  - Experiments write `metrics.jsonl` and `config.json`
+  - Unified dashboard (port 8080) auto-discovers experiments
+  - Dashboard adapts to any architecture from `config.json`
 - [ ] User review and approval received
 - [ ] All design questions resolved
 
@@ -271,75 +273,92 @@ Before writing ANY code:
 - ✅ README documents hypothesis BEFORE confirmation bias
 - ✅ Reduced rework from design changes
 
-## Standard Launch Pattern
+## Standard Launch Pattern (DECOUPLED ARCHITECTURE)
 
-**⚠️ ALL experiments MUST follow this pattern**
+**⚠️ CRITICAL: Experiments and Dashboard are INDEPENDENT**
 
-### Launch Script Template
+### Architecture Principle
+
+**Experiments** write metrics → **Dashboard** discovers and displays them
+
+- ✅ Training scripts ONLY train (no dashboard coupling)
+- ✅ Dashboard runs independently from `src/utils/dashboard/`
+- ✅ Dashboard can monitor ANY experiment (running or completed)
+- ✅ Future: Dashboard can re-launch experiments for testing
+
+### Training Launch Script (TRAINING ONLY)
 
 ```bash
 #!/bin/bash
-# launch_experiment.sh - Standard for ALL BDH experiments
+# launch_training.sh - Standard for ALL BDH experiments
+# ONLY launches training. Dashboard is separate.
 
 cd "$(dirname "$0")"
-source ../../../venv/bin/activate
+source ../../venv/bin/activate  # Two levels up to BDH root
 
-# Configuration
-EXPERIMENT_PATH="phase2_grokking_study/runs/grokking_20251102"  # Relative to BDH root
-BDH_ROOT="/home/todd/olympus/models/BDH"
-
-# Auto-detect available port (8049 or 8050)
-PORT=8050
-if lsof -Pi :8050 -sTCP:LISTEN -t >/dev/null 2>&1; then
-    echo "Port 8050 in use, trying 8049..."
-    PORT=8049
-    if lsof -Pi :8049 -sTCP:LISTEN -t >/dev/null 2>&1; then
-        echo "ERROR: Both ports 8049 and 8050 are in use!"
-        exit 1
-    fi
-fi
-
-echo "Using port: $PORT"
-echo "Starting training..."
+echo "========================================================================"
+echo "EXPERIMENT NAME - TRAINING"
+echo "========================================================================"
+echo ""
+echo "Hypothesis: Your hypothesis here"
+echo "Stop condition: 95% convergence or MAX_ITERS"
+echo ""
+echo "========================================================================"
+echo ""
 
 # Start training in background
-nohup python -u train.py > ../training.log 2>&1 &
+cd code
+nohup python3 -u train.py > ../training.log 2>&1 &
 TRAIN_PID=$!
-echo "Training PID: $TRAIN_PID"
 
-# Wait 480 seconds for log files to be created
-echo "Waiting 480 seconds for metrics files..."
-sleep 480
-
-# Launch centralized dashboard
-cd "$BDH_ROOT"
-nohup python -u -m src.utils.dashboard.live_monitor \
-    --experiment "$EXPERIMENT_PATH" \
-    --port "$PORT" \
-    --host "0.0.0.0" \
-    > "experiments/$EXPERIMENT_PATH/../dashboard.log" 2>&1 &
-DASH_PID=$!
-
-echo "Dashboard PID: $DASH_PID"
-echo "Dashboard URL: http://localhost:$PORT"
+echo "✓ Training started"
+echo "  PID: $TRAIN_PID"
+echo "  Log: experiments/experiment_name/training.log"
 echo ""
-echo "Monitor training: tail -f experiments/.../training.log"
-echo "Monitor dashboard: tail -f experiments/.../dashboard.log"
+echo "Monitor training:"
+echo "  tail -f experiments/experiment_name/training.log"
+echo ""
+echo "Launch unified dashboard (from BDH root):"
+echo "  python3 -m src.utils.dashboard.app --port 8080"
+echo "  # Access at: http://localhost:8080"
+echo ""
+echo "Stop training:"
+echo "  kill $TRAIN_PID"
+echo ""
+echo "========================================================================"
+```
+
+### Dashboard Launch (INDEPENDENT)
+
+**From BDH root directory:**
+
+```bash
+# Launch unified dashboard
+python3 -m src.utils.dashboard.app --port 8080
+
+# Access at: http://localhost:8080
+# - Home: Gallery of all experiments
+# - Click experiment: View live monitoring, README, metrics, 3D model
+# - Auto-discovers all experiments in experiments/ directory
 ```
 
 **Key Features**:
 
-- ✅ 480-second delay (ensures `metrics.jsonl`, `config.json` exist)
-- ✅ Auto-selects port (8050 or 8049)
-- ✅ Uses centralized dashboard (`src.utils.dashboard.live_monitor`)
-- ✅ Auto-detects model architecture from `config.json`
+- ✅ Runs independently of training
+- ✅ Multi-page dashboard: gallery, experiment detail, creation wizard
+- ✅ Auto-discovers ALL experiments in `experiments/` directory
+- ✅ Can monitor running OR completed experiments (post-mortem)
+- ✅ Reads `metrics.jsonl` and `config.json` from each run
+- ✅ Auto-detects model architecture (6/16/32 layers)
+- ✅ Can be launched at ANY time (before, during, or after training)
 
-### Why 480 Seconds?
+### Why This Architecture?
 
-- Training script creates `metrics.jsonl`, `config.json`, initial checkpoints
-- Dashboard needs these files to exist before it can display data
-- 8 minutes ensures sufficient time for initial logging
-- Prevents dashboard errors from missing files
+**Separation of Concerns:**
+- Training = data producer (writes metrics)
+- Dashboard = data consumer (reads metrics)
+- No coupling = dashboard can evolve independently
+- Future feature: Dashboard can re-launch/resume experiments
 
 ## Centralized Utilities
 
@@ -452,8 +471,9 @@ for iteration in range(max_iters):
 - **`bdh.py`** - Core 6-layer model (500 lines)
 - **`src/models/bdh_instrumented.py`** - Version with internal state capture for analysis
 - **`src/utils/experiment_utils.py`** - Clean-start, README generation utilities
-- **`src/utils/dashboard/live_monitor.py`** - Real-time training dashboard
-- **`src/utils/dashboard/components/experiment_config.py`** - Dynamic config loader
+- **`src/utils/dashboard/app.py`** - Unified multi-page dashboard (port 8080)
+- **`src/utils/dashboard/pages/`** - Dashboard pages (home, experiment_detail, create)
+- **`src/utils/dashboard/components/`** - Reusable dashboard components
 
 ## Git-Ignored Files
 
@@ -476,7 +496,28 @@ Large files excluded from git:
 pip install torch numpy matplotlib scikit-learn dash dash-bootstrap-components plotly psutil requests
 ```
 
-## Recent Changes (2025-11-02)
+## Recent Changes
+
+### 2025-11-05: Dashboard Unification
+
+1. **Unified Dashboard**:
+   - Replaced separate `live_monitor.py` and `gallery.py` with single `app.py`
+   - Multi-page dashboard: gallery, experiment detail, creation wizard
+   - Port 8080 (single entry point for all dashboard features)
+   - Archived old dashboards: `*.py.DEPRECATED`
+
+2. **Complete Decoupling**:
+   - Training scripts ONLY train (no dashboard coupling)
+   - Dashboard discovers experiments independently
+   - Can monitor ANY experiment (running or completed)
+   - Future: Dashboard will launch/resume experiments
+
+3. **Documentation Cleanup**:
+   - Updated CLAUDE.md and README.md
+   - Removed all references to old dashboards
+   - Single source of truth: `app.py`
+
+### 2025-11-02: Dashboard Reorganization
 
 1. **Dashboard Reorganization**:
    - Moved `dashboard/` → `src/utils/dashboard/`
@@ -486,13 +527,3 @@ pip install torch numpy matplotlib scikit-learn dash dash-bootstrap-components p
    - Removed hardcoded `MODEL_CONFIG`
    - Dashboard auto-detects architecture from `config.json`
    - Works with ANY model size (6-layer, 16-layer, 32-layer, etc.)
-
-3. **Automatic Port Selection**:
-   - Launch scripts auto-detect available port (8049 or 8050)
-   - No manual port configuration needed
-
-4. **Standard Launch Pattern**:
-   - 480-second delay before dashboard launch
-   - Ensures metrics files exist before monitoring starts
-
-**See**: `src/utils/dashboard/CHANGES.md` for complete details

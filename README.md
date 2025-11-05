@@ -28,29 +28,50 @@ BDH/
 │   ├── results/                 # Analysis results and comparisons
 │   ├── daily-logs/              # Progress logs
 │   └── archive/                 # Older/superseded documents
-├── src/                         # Source code
-│   ├── models/                  # Model architectures
-│   ├── training/                # Training scripts
-│   ├── analysis/                # Analysis scripts
-│   ├── data_prep/               # Dataset preparation
-│   └── experiments/             # Experimental analysis code
+│
+├── src/                         # CENTRALIZED TOOLING (reusable infrastructure)
+│   ├── models/                  # Model architectures (bdh_instrumented.py, etc.)
+│   ├── training/                # Training scripts (archived experiments)
+│   ├── analysis/                # Analysis tools (Conveyance metrics, layer stats)
+│   ├── data_prep/               # Dataset preparation (ARC, GSM8K, MATH)
+│   ├── experiments/             # Experimental analysis code
+│   └── utils/                   # SHARED UTILITIES (all experiments use these)
+│       ├── experiment_utils.py  # Clean-start, README generation, config helpers
+│       └── dashboard/           # UNIFIED DASHBOARD (independent of experiments)
+│           ├── app.py           # Multi-page dashboard (port 8080)
+│           ├── pages/           # Gallery, experiment detail, create wizard
+│           └── components/      # Dashboard components (metrics, 3D viz, config)
+│
+├── experiments/                 # EXPERIMENT OUTPUTS (data producers)
+│   ├── phase1_text_enrichment/  # Liberal education curriculum (RUNNING)
+│   ├── phase2_grokking_study/   # Grokking study (PENDING)
+│   ├── pedagogical_curriculum_control/  # Control: No layer 0 constraint (NEW)
+│   ├── math_competition/        # Original hypothesis testing (ARCHIVED)
+│   └── {experiment_name}/       # Standard structure:
+│       ├── README.md            #   - Hypothesis, methodology, success criteria
+│       ├── launch_training.sh   #   - Training ONLY (no dashboard coupling)
+│       ├── code/                #   - train.py and analysis scripts
+│       │   └── train.py         #   - Writes metrics.jsonl and config.json
+│       ├── data/                #   - Datasets (local or symlinks)
+│       └── runs/                #   - Training outputs (auto-discovered by dashboard)
+│           └── {timestamp}/
+│               ├── metrics.jsonl   # Dashboard reads this
+│               ├── config.json     # Dashboard auto-detects architecture
+│               ├── checkpoints/    # Model checkpoints (every 1000 iters)
+│               └── figures/        # Generated visualizations
+│
 ├── scripts/                     # Utility scripts
 ├── tests/                       # Test files
-├── experiments/                 # Experiment runs and documentation
-│   ├── phase1_text_enrichment/  # Liberal education curriculum (RUNNING)
-│   ├── phase2_grokking_study/   # Grokking study with unified dataset (PENDING)
-│   ├── math_competition/        # Original hypothesis testing (ARCHIVED)
-│   └── reasoning_engine/        # Early experiments (ARCHIVED)
-├── src/utils/                   # Centralized utilities
-│   ├── experiment_utils.py      # Clean-start, README generation
-│   └── dashboard/               # Live monitoring dashboard
-│       ├── live_monitor.py      # Single experiment monitor
-│       ├── gallery.py           # Multi-experiment gallery
-│       └── components/          # Dashboard components
 ├── training-datasets/           # (gitignored) Training data
 ├── results*/                    # (gitignored) Training results
 └── venv/                        # (gitignored) Python environment
 ```
+
+**Key Architectural Principles**:
+- **`src/`** = Reusable primitives (models, utils, dashboard)
+- **`experiments/`** = Data producers (write metrics, write config)
+- **`src/utils/dashboard/`** = Data consumers (read metrics, display)
+- **NO COUPLING**: Experiments don't know about dashboard, dashboard discovers experiments
 
 ---
 
@@ -72,26 +93,42 @@ export PYTHONPATH="${PYTHONPATH}:$(pwd)"
 
 ### Running Experiments
 
-All scripts should be run from the repository root:
+**⚠️ IMPORTANT: Experiments and Dashboard are DECOUPLED**
+
+Experiments ONLY launch training. Dashboard runs independently.
 
 ```bash
-# Current Experiments (Phase 1 & 2)
+# ═══════════════════════════════════════════════════════════════════
+# TRAINING (launches training ONLY)
+# ═══════════════════════════════════════════════════════════════════
 
-# Phase 1: Liberal Education Curriculum (RUNNING on GPU0)
-cd experiments/phase1_text_enrichment/code
-python train_liberal_education.py --clean-start
+# Phase 1: Liberal Education Curriculum
+cd experiments/phase1_text_enrichment
+./launch_training.sh
 
-# Dashboard for Phase 1 (port 8050 or 8049)
-python -m src.utils.dashboard.live_monitor --experiment phase1_text_enrichment/runs/liberal_education --port 8050
+# Phase 2: Grokking Study
+cd experiments/phase2_grokking_study
+./launch_training.sh
 
-# Phase 2: Grokking Study (GPU1 reserved)
-cd experiments/phase2_grokking_study/code
-python train_grokking.py --clean-start
+# Pedagogical Curriculum Control
+cd experiments/pedagogical_curriculum_control
+./launch_training.sh
 
-# Dashboard for Phase 2 (port 8051)
-python -m src.utils.dashboard.live_monitor --experiment phase2_grokking_study/runs/RUN_NAME --port 8051
+# ═══════════════════════════════════════════════════════════════════
+# UNIFIED DASHBOARD (independent, runs from BDH root)
+# ═══════════════════════════════════════════════════════════════════
 
-# Original Hypothesis Testing (ARCHIVED)
+# Launch unified dashboard (auto-discovers all experiments)
+python3 -m src.utils.dashboard.app --port 8080
+
+# Access at: http://localhost:8080
+# - Home page: Gallery of all experiments
+# - Click experiment: Live monitoring, README, metrics, 3D visualization
+# - Auto-discovers running and completed experiments
+
+# ═══════════════════════════════════════════════════════════════════
+# ARCHIVED EXPERIMENTS (Original Hypothesis Testing)
+# ═══════════════════════════════════════════════════════════════════
 python src/training/train_instrumented.py      # Shakespeare
 python src/training/train_instrumented_arc.py  # ARC
 python src/training/train_gsm8k.py             # GSM8K
@@ -187,29 +224,51 @@ See `docs/hypothesis/FOUNDATIONAL_MATH_BENCHMARK_PLAN.md` for details.
 
 ---
 
-## Live Monitoring Dashboard
+## Unified Dashboard
 
-**Location**: `src/utils/dashboard/`
+**Location**: `src/utils/dashboard/app.py` (centralized tooling)
+
+**Port**: 8080 (single entry point)
+
+**Architecture**: Multi-page web application that discovers and monitors all experiments
+
+**Pages**:
+1. **Home** (/) - Experiment gallery with auto-discovery
+2. **Experiment Detail** (/experiment/<name>) - Live monitoring, README, metrics, 3D model
+3. **Create** (/create) - Experiment creation wizard (future)
+4. **Datasets** (/datasets) - Dataset management (future)
+5. **Pedagogies** (/pedagogies) - Pedagogy management (future)
+6. **Models** (/models) - Model gallery (future)
 
 **Features**:
-- Real-time metrics (loss, GPU usage, cross-modal alignment)
-- Dynamic architecture detection from config.json
-- 3D model visualization with layer-wise statistics
-- Curriculum weight progression tracking
-- **Phase 2**: Grokking detection metrics (5 criteria visualization)
+- ✅ **Independent**: Runs separately from training (complete decoupling)
+- ✅ **Post-mortem**: Can monitor completed experiments
+- ✅ **Auto-discovery**: Finds ALL experiments in `experiments/` directory
+- ✅ **Dynamic**: Detects model architecture from `config.json` (6/16/32 layers)
+- ✅ Real-time metrics (loss, GPU usage, cross-modal alignment)
+- ✅ 3D model visualization with layer-wise statistics
+- ✅ Curriculum weight progression tracking
+- ✅ Grokking detection metrics (5 criteria visualization)
+- ✅ Experiment README display
+- ✅ Multi-page navigation (gallery → detail → create)
 
-**Usage**:
+**Usage** (from BDH root):
 ```bash
-# Monitor any experiment
-python -m src.utils.dashboard.live_monitor --experiment EXPERIMENT_PATH --port 8050
+# Launch unified dashboard
+python3 -m src.utils.dashboard.app --port 8080
 
-# Gallery view (multiple experiments)
-python -m src.utils.dashboard.gallery --port 8051
+# Access at: http://localhost:8080
+# - Home: Browse all experiments
+# - Click experiment: View live monitoring, README, and visualizations
 ```
 
-See `src/utils/dashboard/INTEGRATION_GUIDE.md` for details.
+**Integration**:
+- Experiments write: `runs/{timestamp}/metrics.jsonl` and `config.json`
+- Dashboard reads: auto-discovers all experiments
+- No coupling: experiments don't know about dashboard
+- Future: Dashboard will launch/resume experiments
 
 ---
 
 **Status**: Active research (November 2025)
-**Last Updated**: 2025-11-02
+**Last Updated**: 2025-11-05
