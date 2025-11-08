@@ -302,7 +302,10 @@ def create_system_resources_chart(all_metrics: List[Dict]) -> go.Figure:
         yaxis_title='Utilization (%)',
         hovermode='x unified',
         template='plotly_white',
-        yaxis=dict(range=[0, 100]),
+        height=400,
+        autosize=True,  # Allow horizontal sizing to container
+        xaxis=dict(type='linear', fixedrange=True),
+        yaxis=dict(type='linear', range=[0, 100], fixedrange=True),
         uirevision=False
     )
 
@@ -376,8 +379,9 @@ def create_gradient_norm_chart(all_metrics: List[Dict]) -> go.Figure:
             font=dict(size=20)
         )
 
-    iterations = [m['iteration'] for m in all_metrics if 'gradient_norm' in m]
-    grad_norms = [m['gradient_norm'] for m in all_metrics if 'gradient_norm' in m]
+    # Support both 'gradient_norm' and 'grad_norm' field names
+    iterations = [m['iteration'] for m in all_metrics if ('gradient_norm' in m or 'grad_norm' in m)]
+    grad_norms = [m.get('gradient_norm', m.get('grad_norm', 0)) for m in all_metrics if ('gradient_norm' in m or 'grad_norm' in m)]
 
     if not grad_norms:
         return go.Figure().add_annotation(
@@ -452,7 +456,11 @@ def create_gpu_temperature_chart(all_metrics: List[Dict]) -> go.Figure:
         yaxis_title='Temperature (°C)',
         hovermode='x unified',
         template='plotly_white',
-        uirevision=False  # Prevent infinite axis growth
+        height=400,
+        autosize=True,  # Allow horizontal sizing to container
+        xaxis=dict(type='linear', fixedrange=True),
+        yaxis=dict(type='linear', fixedrange=True),
+        uirevision=False
     )
 
     return fig
@@ -536,7 +544,10 @@ def create_gpu_utilization_chart(all_metrics: List[Dict]) -> go.Figure:
         yaxis_title='Utilization (%)',
         hovermode='x unified',
         template='plotly_white',
-        yaxis=dict(range=[0, 100]),
+        height=400,
+        autosize=True,  # Allow horizontal sizing to container
+        xaxis=dict(type='linear', fixedrange=True),
+        yaxis=dict(type='linear', range=[0, 100], fixedrange=True),
         uirevision=False
     )
 
@@ -553,8 +564,9 @@ def create_learning_rate_chart(all_metrics: List[Dict]) -> go.Figure:
             font=dict(size=20)
         )
 
-    iterations = [m['iteration'] for m in all_metrics if 'learning_rate' in m]
-    lrs = [m['learning_rate'] for m in all_metrics if 'learning_rate' in m]
+    # Support both 'learning_rate' and 'lr' field names
+    iterations = [m['iteration'] for m in all_metrics if ('learning_rate' in m or 'lr' in m)]
+    lrs = [m.get('learning_rate', m.get('lr', 0)) for m in all_metrics if ('learning_rate' in m or 'lr' in m)]
 
     if not lrs:
         return go.Figure().add_annotation(
@@ -607,8 +619,9 @@ def create_convergence_chart(all_metrics: List[Dict]) -> go.Figure:
         # Calculate convergence from loss history
         import numpy as np
 
-        losses = [m.get('loss') for m in all_metrics if 'loss' in m]
-        iters = [m['iteration'] for m in all_metrics if 'loss' in m]
+        # Support both 'loss' and 'train_loss' field names
+        losses = [m.get('loss', m.get('train_loss')) for m in all_metrics if ('loss' in m or 'train_loss' in m)]
+        iters = [m['iteration'] for m in all_metrics if ('loss' in m or 'train_loss' in m)]
 
         if len(losses) < 1000:  # Need at least 1000 points for meaningful convergence
             return go.Figure().add_annotation(
@@ -700,6 +713,282 @@ def create_convergence_chart(all_metrics: List[Dict]) -> go.Figure:
         autosize=True,  # Allow horizontal sizing to container
         xaxis=dict(type='linear', fixedrange=True),
         yaxis=dict(type='linear', range=[0, 100], fixedrange=True),
+        uirevision=False
+    )
+
+    return fig
+
+
+def create_bdh_metrics_chart(all_metrics: List[Dict]) -> go.Figure:
+    """Create BDH-specific metrics chart (Hebbian sparsity, D_eff, beta)."""
+    if not all_metrics:
+        return go.Figure().add_annotation(
+            text="Waiting for BDH metrics...",
+            xref="paper", yref="paper",
+            x=0.5, y=0.5, showarrow=False,
+            font=dict(size=20)
+        )
+
+    # Extract BDH metrics
+    hebbian_iters = [m['iteration'] for m in all_metrics if 'hebbian_sparsity_pct' in m]
+    hebbian_sparsity = [m['hebbian_sparsity_pct'] for m in all_metrics if 'hebbian_sparsity_pct' in m]
+
+    deff_iters = [m['iteration'] for m in all_metrics if 'D_eff_ratio' in m]
+    deff_ratio = [m['D_eff_ratio'] * 100 for m in all_metrics if 'D_eff_ratio' in m]  # Convert to percentage
+
+    beta_iters = [m['iteration'] for m in all_metrics if 'beta_collapse' in m]
+    beta_collapse = [m['beta_collapse'] for m in all_metrics if 'beta_collapse' in m]
+
+    if not (hebbian_sparsity or deff_ratio or beta_collapse):
+        return go.Figure().add_annotation(
+            text="No BDH metrics available yet",
+            xref="paper", yref="paper",
+            x=0.5, y=0.5, showarrow=False,
+            font=dict(size=16, color='gray')
+        )
+
+    # Create subplots (3 rows)
+    from plotly.subplots import make_subplots
+
+    fig = make_subplots(
+        rows=3, cols=1,
+        subplot_titles=('Hebbian Sparsity (Target: 4-5%)', 'D_eff Ratio (Target: >8%, ideal >30%)', 'Beta Collapse (Target: <2.0)'),
+        vertical_spacing=0.1,
+        specs=[[{"secondary_y": False}], [{"secondary_y": False}], [{"secondary_y": False}]]
+    )
+
+    # Hebbian Sparsity (sparse data - only every 100 iterations)
+    if hebbian_sparsity:
+        fig.add_trace(
+            go.Scatter(x=hebbian_iters, y=hebbian_sparsity,
+                      mode='lines+markers',  # Show markers for sparse data
+                      name='Hebbian Sparsity %',
+                      line=dict(color='#3498db', width=2),
+                      marker=dict(size=4, color='#3498db'),
+                      connectgaps=True),  # Explicitly connect sparse points
+            row=1, col=1
+        )
+        # Target range
+        fig.add_hrect(y0=4, y1=5, line_width=0, fillcolor='#2ecc71', opacity=0.1, row=1, col=1)
+
+    # D_eff Ratio (sparse data - only every 100 iterations)
+    if deff_ratio:
+        fig.add_trace(
+            go.Scatter(x=deff_iters, y=deff_ratio,
+                      mode='lines+markers',  # Show markers for sparse data
+                      name='D_eff Ratio %',
+                      line=dict(color='#2ecc71', width=2),
+                      marker=dict(size=4, color='#2ecc71'),
+                      connectgaps=True),  # Explicitly connect sparse points
+            row=2, col=1
+        )
+        # Minimum target (8%)
+        fig.add_hline(y=8, line_dash="dash", line_color="#e74c3c", annotation_text="Min (8%)", row=2, col=1)
+        # Ideal target (30%)
+        fig.add_hline(y=30, line_dash="dash", line_color="#2ecc71", annotation_text="Ideal (30%)", row=2, col=1)
+
+    # Beta Collapse (sparse data - only every 100 iterations)
+    if beta_collapse:
+        fig.add_trace(
+            go.Scatter(x=beta_iters, y=beta_collapse,
+                      mode='lines+markers',  # Show markers for sparse data
+                      name='Beta Collapse',
+                      line=dict(color='#e74c3c', width=2),
+                      marker=dict(size=4, color='#e74c3c'),
+                      connectgaps=True),  # Explicitly connect sparse points
+            row=3, col=1
+        )
+        # Warning threshold
+        fig.add_hline(y=2.0, line_dash="dash", line_color="#e74c3c", annotation_text="Max (2.0)", row=3, col=1)
+        # Ideal zone
+        fig.add_hrect(y0=0, y1=2.0, line_width=0, fillcolor='#2ecc71', opacity=0.1, row=3, col=1)
+
+    fig.update_xaxes(title_text="Iteration", row=3, col=1)
+    fig.update_yaxes(title_text="%", row=1, col=1)
+    fig.update_yaxes(title_text="%", row=2, col=1)
+    fig.update_yaxes(title_text="β", row=3, col=1)
+
+    fig.update_layout(
+        title='BDH Metrics: Hebbian Sparsity, D_eff, Beta Collapse',
+        height=800,
+        showlegend=False,
+        hovermode='x unified',
+        template='plotly_white',
+        uirevision=False
+    )
+
+    return fig
+
+
+def create_layer_activations_chart(all_metrics: List[Dict], n_layers: int = 12) -> go.Figure:
+    """Create layer-wise activation chart (adapts to model size)."""
+    if not all_metrics:
+        return go.Figure().add_annotation(
+            text="Waiting for layer activation data...",
+            xref="paper", yref="paper",
+            x=0.5, y=0.5, showarrow=False,
+            font=dict(size=20)
+        )
+
+    # Detect number of layers from metrics
+    layer_keys = [f'layer_{i}_activation' for i in range(n_layers)]
+    has_layer_data = any(any(key in m for key in layer_keys) for m in all_metrics)
+
+    if not has_layer_data:
+        return go.Figure().add_annotation(
+            text="No layer activation data available yet",
+            xref="paper", yref="paper",
+            x=0.5, y=0.5, showarrow=False,
+            font=dict(size=16, color='gray')
+        )
+
+    fig = go.Figure()
+
+    # Add trace for each layer
+    colors = [
+        '#e74c3c', '#3498db', '#2ecc71', '#f39c12', '#9b59b6', '#1abc9c',
+        '#e67e22', '#34495e', '#16a085', '#c0392b', '#8e44ad', '#d35400'
+    ]
+
+    for layer_idx in range(n_layers):
+        layer_key = f'layer_{layer_idx}_activation'
+        iterations = [m['iteration'] for m in all_metrics if layer_key in m]
+        activations = [m[layer_key] for m in all_metrics if layer_key in m]
+
+        if activations:
+            fig.add_trace(go.Scatter(
+                x=iterations, y=activations,
+                mode='lines',
+                name=f'Layer {layer_idx}',
+                line=dict(color=colors[layer_idx % len(colors)], width=2)
+            ))
+
+    fig.update_layout(
+        title=f'Layer Activations ({n_layers} Layers)',
+        xaxis_title='Iteration',
+        yaxis_title='Mean Activation',
+        hovermode='x unified',
+        template='plotly_white',
+        height=500,
+        legend=dict(x=1.05, y=1),
+        uirevision=False
+    )
+
+    return fig
+
+
+def create_active_neurons_chart(all_metrics: List[Dict], n_layers: int = 12) -> go.Figure:
+    """Create chart showing count of active neurons per layer (for 256 primitives hypothesis)."""
+    if not all_metrics:
+        return go.Figure().add_annotation(
+            text="Waiting for active neuron data...",
+            xref="paper", yref="paper",
+            x=0.5, y=0.5, showarrow=False,
+            font=dict(size=20)
+        )
+
+    # Detect number of layers from metrics
+    layer_keys = [f'layer_{i}_active_neurons' for i in range(n_layers)]
+    has_layer_data = any(any(key in m for key in layer_keys) for m in all_metrics)
+
+    if not has_layer_data:
+        return go.Figure().add_annotation(
+            text="No active neuron data available yet",
+            xref="paper", yref="paper",
+            x=0.5, y=0.5, showarrow=False,
+            font=dict(size=16, color='gray')
+        )
+
+    fig = go.Figure()
+
+    # Add trace for each layer
+    colors = [
+        '#e74c3c', '#3498db', '#2ecc71', '#f39c12', '#9b59b6', '#1abc9c',
+        '#e67e22', '#34495e', '#16a085', '#c0392b', '#8e44ad', '#d35400'
+    ]
+
+    for layer_idx in range(n_layers):
+        layer_key = f'layer_{layer_idx}_active_neurons'
+        iterations = [m['iteration'] for m in all_metrics if layer_key in m]
+        active_counts = [m[layer_key] for m in all_metrics if layer_key in m]
+
+        if active_counts:
+            fig.add_trace(go.Scatter(
+                x=iterations, y=active_counts,
+                mode='lines',
+                name=f'Layer {layer_idx}',
+                line=dict(color=colors[layer_idx % len(colors)], width=2)
+            ))
+
+    # Add horizontal line at 256 (hypothesis: 256 primitives on Layer 0)
+    fig.add_hline(
+        y=256,
+        line_dash="dash",
+        line_color="#2ecc71",
+        annotation_text="Hypothesis: 256 primitives",
+        annotation_position="right"
+    )
+
+    fig.update_layout(
+        title=f'Active Neurons per Layer ({n_layers} Layers)',
+        xaxis_title='Iteration',
+        yaxis_title='Count of Active Neurons',
+        hovermode='x unified',
+        template='plotly_white',
+        height=500,
+        legend=dict(x=1.05, y=1),
+        uirevision=False
+    )
+
+    return fig
+
+
+def create_phase_progression_chart(all_metrics: List[Dict]) -> go.Figure:
+    """Create phase progression chart (for multi-phase curricula)."""
+    if not all_metrics:
+        return go.Figure().add_annotation(
+            text="Waiting for phase data...",
+            xref="paper", yref="paper",
+            x=0.5, y=0.5, showarrow=False,
+            font=dict(size=20)
+        )
+
+    # Check if phase data exists
+    has_phase_data = any('phase' in m for m in all_metrics)
+
+    if not has_phase_data:
+        return go.Figure().add_annotation(
+            text="No phase progression data available",
+            xref="paper", yref="paper",
+            x=0.5, y=0.5, showarrow=False,
+            font=dict(size=16, color='gray')
+        )
+
+    iterations = [m['iteration'] for m in all_metrics if 'phase' in m]
+    phases = [m['phase'] for m in all_metrics if 'phase' in m]
+
+    fig = go.Figure()
+    fig.add_trace(go.Scatter(
+        x=iterations, y=phases,
+        mode='lines+markers',
+        name='Curriculum Phase',
+        line=dict(color='#e67e22', width=3),
+        marker=dict(size=8)
+    ))
+
+    # Add phase grid lines
+    max_phase = max(phases) if phases else 3
+    for phase in range(1, max_phase + 1):
+        fig.add_hline(y=phase, line_dash="dot", line_color="#bdc3c7", opacity=0.5)
+
+    fig.update_layout(
+        title='Curriculum Phase Progression',
+        xaxis_title='Iteration',
+        yaxis_title='Phase',
+        yaxis=dict(tickmode='linear', tick0=1, dtick=1, range=[0.5, max_phase + 0.5]),
+        hovermode='x unified',
+        template='plotly_white',
+        height=300,
         uirevision=False
     )
 
