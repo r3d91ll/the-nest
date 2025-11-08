@@ -271,6 +271,11 @@ def create_system_resources_chart(all_metrics: List[Dict]) -> go.Figure:
             font=dict(size=20)
         )
 
+    # Limit to last 10,000 points to prevent infinite growth
+    max_points = 10000
+    if len(all_metrics) > max_points:
+        all_metrics = all_metrics[-max_points:]
+
     # Build x and y together with same filter to ensure alignment
     cpu_iterations = [m['iteration'] for m in all_metrics if 'cpu_percent' in m]
     cpu = [m['cpu_percent'] for m in all_metrics if 'cpu_percent' in m]
@@ -421,6 +426,11 @@ def create_gpu_temperature_chart(all_metrics: List[Dict]) -> go.Figure:
             font=dict(size=20)
         )
 
+    # Limit to last 10,000 points to prevent infinite growth
+    max_points = 10000
+    if len(all_metrics) > max_points:
+        all_metrics = all_metrics[-max_points:]
+
     iterations = [m['iteration'] for m in all_metrics if 'gpu_temp' in m]
     temps = [m['gpu_temp'] for m in all_metrics if 'gpu_temp' in m]
 
@@ -517,6 +527,11 @@ def create_gpu_utilization_chart(all_metrics: List[Dict]) -> go.Figure:
             x=0.5, y=0.5, showarrow=False,
             font=dict(size=20)
         )
+
+    # Limit to last 10,000 points to prevent infinite growth
+    max_points = 10000
+    if len(all_metrics) > max_points:
+        all_metrics = all_metrics[-max_points:]
 
     iterations = [m['iteration'] for m in all_metrics if 'gpu_util' in m]
     gpu_util = [m['gpu_util'] for m in all_metrics if 'gpu_util' in m]
