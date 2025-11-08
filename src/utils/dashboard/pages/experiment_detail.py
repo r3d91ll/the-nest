@@ -2,7 +2,7 @@
 Experiment Detail Page
 
 3-tab view for each experiment:
-1. Documentation - README.md rendering
+1. Documentation - EXPERIMENT_NOTES.md rendering
 2. Live Monitor - Real-time or historical metrics
 3. Model Card - Architecture, datasets, lineage
 """
@@ -35,7 +35,11 @@ from components.live_metrics import (
     create_gpu_power_chart,
     create_gpu_utilization_chart,
     create_learning_rate_chart,
-    create_convergence_chart
+    create_convergence_chart,
+    create_bdh_metrics_chart,
+    create_layer_activations_chart,
+    create_active_neurons_chart,
+    create_phase_progression_chart
 )
 from components.grokking_metrics import (
     GrokkingMetricsVisualizer,
@@ -45,6 +49,7 @@ from components.grokking_metrics import (
     detect_cross_modal_transfer,
     detect_statistical_stability
 )
+from components.inference_tab import create_inference_tab
 
 # Register this page with path parameter
 dash.register_page(__name__, path_template='/experiment/<experiment_name>', title='Experiment Detail')
@@ -55,14 +60,14 @@ EXPERIMENTS_DIR = BDH_ROOT / "experiments"
 
 
 def load_readme(experiment_path: Path) -> Optional[str]:
-    """Load README.md from experiment directory."""
-    readme_path = experiment_path / "README.md"
+    """Load EXPERIMENT_NOTES.md from experiment directory."""
+    readme_path = experiment_path / "EXPERIMENT_NOTES.md"
     if readme_path.exists():
         try:
             with open(readme_path, 'r', encoding='utf-8') as f:
                 return f.read()
         except Exception as e:
-            return f"Error loading README: {e}"
+            return f"Error loading EXPERIMENT_NOTES.md: {e}"
     return None
 
 
@@ -93,7 +98,7 @@ def get_experiment_metadata(experiment_path: Path) -> Dict:
     metadata = {
         'name': experiment_path.name,
         'path': experiment_path,
-        'has_readme': (experiment_path / "README.md").exists(),
+        'has_readme': (experiment_path / "EXPERIMENT_NOTES.md").exists(),
         'runs': [],
         'latest_run': None,
         'config': None,
@@ -129,9 +134,9 @@ def create_documentation_tab(experiment_path: Path) -> html.Div:
     if not readme_content:
         return dbc.Alert([
             html.H5("No Documentation Found", className="alert-heading"),
-            html.P("This experiment does not have a README.md file yet."),
+            html.P("This experiment does not have an EXPERIMENT_NOTES.md file yet."),
             html.Hr(),
-            html.P("Create a README.md in the experiment directory to document the hypothesis, methodology, and expected outcomes.")
+            html.P("Create an EXPERIMENT_NOTES.md in the experiment directory to document the hypothesis, methodology, and expected outcomes.")
         ], color="warning")
 
     return html.Div([
@@ -745,9 +750,6 @@ def create_live_monitor_tab(experiment_path: Path, metadata: Dict) -> html.Div:
                     html.H5("Gradient Norm", className="mt-4 mb-3"),
                     dcc.Graph(figure=create_gradient_norm_chart(metrics_data), className="mb-4"),
 
-                    html.H5("Curriculum Progression", className="mt-4 mb-3"),
-                    dcc.Graph(figure=create_level_progression_chart(metrics_data, level_names), className="mb-4"),
-
                     html.H5("Learning Rate", className="mt-4 mb-3"),
                     dcc.Graph(figure=create_learning_rate_chart(metrics_data), className="mb-4"),
                 ], className="p-3"),
@@ -755,29 +757,70 @@ def create_live_monitor_tab(experiment_path: Path, metadata: Dict) -> html.Div:
                 tab_id="training-metrics"
             ),
 
+            # BDH Metrics Tab
+            dbc.Tab(
+                html.Div([
+                    html.H5("BDH-Specific Metrics", className="mt-3 mb-3"),
+                    dcc.Graph(figure=create_bdh_metrics_chart(metrics_data), className="mb-4"),
+
+                    html.H5("Layer Activations (Mean Magnitude)", className="mt-4 mb-3"),
+                    dcc.Graph(figure=create_layer_activations_chart(metrics_data, n_layers=config.get('model', {}).get('n_layer', 12)), className="mb-4"),
+
+                    html.H5("Active Neurons per Layer (256 Primitives Hypothesis)", className="mt-4 mb-3"),
+                    dcc.Graph(figure=create_active_neurons_chart(metrics_data, n_layers=config.get('model', {}).get('n_layer', 12)), className="mb-4"),
+
+                    html.H5("Phase Progression", className="mt-4 mb-3"),
+                    dcc.Graph(figure=create_phase_progression_chart(metrics_data), className="mb-4"),
+
+                    html.H5("Curriculum Progression", className="mt-4 mb-3"),
+                    dcc.Graph(figure=create_level_progression_chart(metrics_data, level_names), className="mb-4"),
+                ], className="p-3"),
+                label="🧬 BDH Metrics",
+                tab_id="bdh-metrics"
+            ),
+
             # System Resources Tab
             dbc.Tab(
                 html.Div([
-                    html.H5("GPU Metrics", className="mt-3 mb-3"),
-                    dbc.Row([
-                        dbc.Col([
-                            dcc.Graph(figure=create_gpu_utilization_chart(metrics_data), className="mb-4")
-                        ], md=6),
-                        dbc.Col([
-                            dcc.Graph(figure=create_gpu_memory_chart(metrics_data), className="mb-4")
-                        ], md=6),
-                    ]),
-                    dbc.Row([
-                        dbc.Col([
-                            dcc.Graph(figure=create_gpu_temperature_chart(metrics_data), className="mb-4")
-                        ], md=6),
-                        dbc.Col([
-                            dcc.Graph(figure=create_gpu_power_chart(metrics_data), className="mb-4")
-                        ], md=6),
-                    ]),
+                    html.H5("GPU Utilization", className="mt-3 mb-3"),
+                    dcc.Graph(
+                        figure=create_gpu_utilization_chart(metrics_data),
+                        className="mb-4",
+                        config={'staticPlot': True, 'displayModeBar': False},
+                        style={'height': '400px', 'width': '100%'}
+                    ),
+
+                    html.H5("GPU Memory", className="mt-4 mb-3"),
+                    dcc.Graph(
+                        figure=create_gpu_memory_chart(metrics_data),
+                        className="mb-4",
+                        config={'staticPlot': True, 'displayModeBar': False},
+                        style={'height': '400px', 'width': '100%'}
+                    ),
+
+                    html.H5("GPU Temperature", className="mt-4 mb-3"),
+                    dcc.Graph(
+                        figure=create_gpu_temperature_chart(metrics_data),
+                        className="mb-4",
+                        config={'staticPlot': True, 'displayModeBar': False},
+                        style={'height': '400px', 'width': '100%'}
+                    ),
+
+                    html.H5("GPU Power", className="mt-4 mb-3"),
+                    dcc.Graph(
+                        figure=create_gpu_power_chart(metrics_data),
+                        className="mb-4",
+                        config={'staticPlot': True, 'displayModeBar': False},
+                        style={'height': '400px', 'width': '100%'}
+                    ),
 
                     html.H5("CPU & RAM", className="mt-4 mb-3"),
-                    dcc.Graph(figure=create_system_resources_chart(metrics_data), className="mb-4")
+                    dcc.Graph(
+                        figure=create_system_resources_chart(metrics_data),
+                        className="mb-4",
+                        config={'staticPlot': True, 'displayModeBar': False},
+                        style={'height': '400px', 'width': '100%'}
+                    )
                 ], className="p-3"),
                 label="💻 System Resources",
                 tab_id="system-resources"
@@ -1063,6 +1106,19 @@ def layout(experiment_name: str = None, **kwargs):
                 create_snapshot_analysis_tab(experiment_path, metadata),
                 label="🔬 Snapshot Analysis",
                 tab_id="snapshot-analysis",
+                className="p-3"
+            ),
+            dbc.Tab(
+                create_inference_tab(
+                    experiment_path,
+                    metadata['latest_run'].name if metadata['latest_run'] else '',
+                    metadata['config'] or {}
+                ) if metadata['latest_run'] and metadata['config'] else dbc.Alert(
+                    "Inference tab requires a trained checkpoint. Start training to enable this feature.",
+                    color="info"
+                ),
+                label="💬 Inference",
+                tab_id="inference",
                 className="p-3"
             ),
             dbc.Tab(

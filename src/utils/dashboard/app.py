@@ -34,6 +34,12 @@ app = dash.Dash(
 
 app.title = "BDH Training Dashboard"
 
+# Import callbacks (must be after app initialization)
+import sys
+from pathlib import Path as PathlibPath
+sys.path.insert(0, str(PathlibPath(__file__).parent))
+from components import inference_callbacks  # noqa: F401 - registers callbacks
+
 # Navigation bar
 navbar = dbc.Navbar(
     dbc.Container([
@@ -53,6 +59,11 @@ navbar = dbc.Navbar(
             dbc.Col([
                 dbc.Nav([
                     dbc.NavItem(dbc.NavLink("Experiments", href="/")),
+                    dbc.NavItem(dbc.NavLink(
+                        [html.I(className="bi bi-chat-dots me-1"), "Inference"],
+                        href="/inference",
+                        className="text-warning"
+                    )),
                     dbc.NavItem(dbc.NavLink("Datasets", href="/datasets")),
                     dbc.NavItem(dbc.NavLink("Pedagogies", href="/pedagogies")),
                     dbc.NavItem(dbc.NavLink("Models", href="/models")),
@@ -106,6 +117,7 @@ def main():
     print(f"   • Experiment Creation Wizard")
     print("=" * 80)
 
+    # Run server - debug=False disables hot reload
     app.run(debug=args.debug, host=args.host, port=args.port)
 
 

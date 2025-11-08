@@ -288,6 +288,10 @@ Before writing ANY code:
 
 ### Training Launch Script (TRAINING ONLY)
 
+**⚠️ CRITICAL: ALWAYS use `screen` for long-running training jobs**
+
+`nohup` alone is NOT sufficient - processes can still be killed if the parent shell dies. Always use `screen` or `tmux` to ensure training survives terminal/SSH disconnections.
+
 ```bash
 #!/bin/bash
 # launch_training.sh - Standard for ALL BDH experiments
@@ -306,27 +310,37 @@ echo ""
 echo "========================================================================"
 echo ""
 
-# Start training in background
+# Start training in a detached screen session
+SCREEN_NAME="train_$(basename $(pwd))"
 cd code
-nohup python3 -u train.py > ../training.log 2>&1 &
-TRAIN_PID=$!
+screen -dmS "$SCREEN_NAME" bash -c "source ../../../venv/bin/activate && python3 -u train.py --clean-start > ../training.log 2>&1"
 
-echo "✓ Training started"
-echo "  PID: $TRAIN_PID"
+echo "✓ Training started in screen session: $SCREEN_NAME"
 echo "  Log: experiments/experiment_name/training.log"
 echo ""
 echo "Monitor training:"
-echo "  tail -f experiments/experiment_name/training.log"
+echo "  screen -r $SCREEN_NAME           # Attach to screen session"
+echo "  tail -f experiments/experiment_name/training.log  # Watch logs"
 echo ""
 echo "Launch unified dashboard (from BDH root):"
 echo "  python3 -m src.utils.dashboard.app --port 8080"
 echo "  # Access at: http://localhost:8080"
 echo ""
 echo "Stop training:"
-echo "  kill $TRAIN_PID"
+echo "  screen -S $SCREEN_NAME -X quit   # Kill screen session"
+echo ""
+echo "List all training sessions:"
+echo "  screen -ls"
 echo ""
 echo "========================================================================"
 ```
+
+**Why screen is required:**
+- ✅ Survives SSH disconnections
+- ✅ Survives terminal closures
+- ✅ Can reattach to see live output
+- ✅ Proper process isolation
+- ❌ `nohup &` alone can be killed when parent shell dies (learned the hard way)
 
 ### Dashboard Launch (INDEPENDENT)
 

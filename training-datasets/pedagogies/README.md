@@ -1,50 +1,114 @@
 # BDH Pedagogical Techniques
 
 **Created**: 2025-11-04
+**Reorganized**: 2025-11-07
 
-This directory contains **reusable pedagogical technique primitives** for training BDH models.
-
----
-
-## Philosophy: Pedagogy as Primitive
-
-**Key Insight**: Pedagogical techniques are **orthogonal** to curriculum levels.
-
-- **Level** = Content complexity (0-9)
-- **Pedagogy** = Training strategy (HOW to teach)
-- **Composability**: Same level can use different pedagogies
-
-Just as we have primitives for models, datasets, and training loops, we need
-primitives for **how we teach each level**.
+This directory contains **pedagogical strategies** for training BDH models, organized by experimental approach.
 
 ---
 
-## Directory Structure
+## Philosophy: Pedagogy as Experimental Strategy
+
+**Key Insight**: Different experiments require different pedagogical approaches.
+
+- **Pedagogy** = Complete training strategy (curriculum structure, pacing, phase transitions)
+- **Experiment** = Hypothesis tested via specific pedagogy
+- **Composability**: Reuse infrastructure, vary strategy
+
+---
+
+## Directory Structure (2025-11-07 Reorganization)
 
 ```
 pedagogies/
-├── README.md                        # This file
+├── README.md                           # This file
 │
-├── level0_natural_order/            # Level 0: Sequential primitives
-│   ├── README.md                    # Philosophy and content
-│   └── data/                        # Generated data files
+├── experiments/                        # Experimental strategies (ACTIVE)
+│   ├── three_phase_elementary/        # Elementary conversational model (3 phases)
+│   │   ├── README.md                  # Strategy documentation
+│   │   ├── compose_phase1.py          # Phase 1 curriculum composer
+│   │   ├── compose_phase2.py          # Phase 2 curriculum composer
+│   │   └── compose_phase3.py          # Phase 3 curriculum composer
+│   │
+│   └── five_level_liberal/            # Liberal education (5 levels, college-level)
+│       └── [Reserved for 403M experiments]
 │
-├── level1_progressive_texts/        # Level 1: Literary approach
-│   ├── README.md                    # Philosophy and content
-│   └── data/                        # Source text files
+├── infrastructure/                     # Reusable tools
+│   ├── builders/                      # Build foundational datasets
+│   │   ├── build_correct_foundation.py
+│   │   ├── build_vocabulary_db.py
+│   │   └── extract_vocabulary.py
+│   │
+│   └── generators/                    # Format converters (JSONL generation)
+│       └── [Links to ../generate_*.py scripts]
 │
-├── level1_kitchen_sink/             # Level 1: Exhaustive syllables
-│   ├── README.md                    # Philosophy and content
-│   ├── generate_syllables.py        # Generation script
-│   └── data/
-│       └── syllables_exhaustive.jsonl (18,343 iterations)
+├── sources/                            # Source materials (Project Gutenberg, etc.)
+│   ├── philosophy/                    # Descartes, Plato, Aristotle, etc.
+│   ├── literature/                    # Alice, Shakespeare, Moby Dick, etc.
+│   ├── essays/                        # Thoreau, Emerson, etc.
+│   └── science/                       # Darwin, Galileo, etc.
 │
-└── level2_[future]/                 # Level 2: Future pedagogies
+├── correct_foundation/                 # Canonical primitive data
+│   ├── level0_ascii_primitives.txt    # 256 byte values
+│   ├── level1_english_syllables.txt   # Exhaustive syllables
+│   └── foundation_10k.txt             # 10K vocabulary (Webster's)
+│
+└── [Legacy directories - see below]
 ```
 
 ---
 
-## Available Pedagogies
+## Active Experimental Strategies
+
+### Three-Phase Elementary (2025-11-07)
+
+**Location**: `experiments/three_phase_elementary/`
+
+**Target**: BDH_Paper_500M (12 layers, 499.6M params)
+
+**Strategy**: Elementary-level conversational model with basic reasoning
+
+**Phases**:
+1. **Foundations** (L0-2): Primitives + 10K vocab + math tables
+2. **Literacy + Conversation**: Alice + GSM8K + Ubuntu Dialogue
+3. **Logic + Technical**: Descartes + Linux + BrainTeaser puzzles
+
+**Key Features**:
+- Preamble strategy (L0-1 prepended to ALL phases)
+- Multi-way interleaving (2-way → 3-way → 4-way)
+- Convergence-based phase transitions (BDH metrics)
+- BrainTeaser puzzles teach rule-bending and creativity
+
+**Scripts**:
+- `compose_phase1.py` - Foundation curriculum
+- `compose_phase2.py` - Literacy + conversation curriculum
+- `compose_phase3.py` - Logic + technical curriculum
+
+**See**: `experiments/three_phase_elementary/README.md` for full details
+
+---
+
+### Five-Level Liberal Education (2025-11-05)
+
+**Location**: `experiments/five_level_liberal/` (to be organized)
+
+**Target**: 403M parameter experiments (16 layers, 1024D)
+
+**Strategy**: College-level reasoning across multiple domains
+
+**Levels**: 0 (primitives) → 5 (advanced reasoning)
+
+**Used in**:
+- `phase1_text_enrichment/`
+- `phase2_grokking_study/`
+
+**Status**: Existing implementation, needs migration to new structure
+
+---
+
+## Legacy Pedagogies (Pre-2025-11-07 Reorganization)
+
+The following directories contain older experimental approaches and are kept for reference:
 
 ### Level 0: Natural Order (Default)
 

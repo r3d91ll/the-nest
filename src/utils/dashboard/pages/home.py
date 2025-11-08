@@ -42,7 +42,7 @@ def scan_experiments() -> List[Dict]:
         if not exp_dir.is_dir() or exp_dir.name.startswith('.'):
             continue
 
-        readme_path = exp_dir / "README.md"
+        readme_path = exp_dir / "EXPERIMENT_NOTES.md"
         has_readme = readme_path.exists()
 
         runs_dir = exp_dir / "runs"

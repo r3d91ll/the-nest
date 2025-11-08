@@ -20,7 +20,7 @@ def find_experiment_runs(experiments_dir: Path) -> Dict[str, Path]:
     Find all experiment run directories and README-only experiments.
 
     Auto-discovery pattern: Think of experiments_dir as a webroot.
-    If you create a directory and drop in a README.md, it will be discovered.
+    If you create a directory and drop in an EXPERIMENT_NOTES.md, it will be discovered.
 
     Args:
         experiments_dir: Root directory to search for experiments
@@ -37,8 +37,8 @@ def find_experiment_runs(experiments_dir: Path) -> Dict[str, Path]:
             if not exp_dir.is_dir():
                 continue
 
-            # Check for README.md at experiment root level
-            readme_path = exp_dir / "README.md"
+            # Check for EXPERIMENT_NOTES.md at experiment root level
+            readme_path = exp_dir / "EXPERIMENT_NOTES.md"
             has_readme = readme_path.exists()
 
             # Look for actual training runs
@@ -106,8 +106,8 @@ def find_markdown_reports(run_dir: Path) -> List[Path]:
     for pattern in ["*.md", "*.MD"]:
         md_files.extend(run_dir.glob(pattern))
 
-    # Sort by name, prioritize ANALYSIS.md and README.md
-    priority = {"ANALYSIS.md": 0, "README.md": 1}
+    # Sort by name, prioritize ANALYSIS.md and EXPERIMENT_NOTES.md
+    priority = {"ANALYSIS.md": 0, "EXPERIMENT_NOTES.md": 1}
     return sorted(md_files, key=lambda p: (priority.get(p.name, 99), p.name))
 
 

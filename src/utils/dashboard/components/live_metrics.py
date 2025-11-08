@@ -285,7 +285,15 @@ def create_system_resources_chart(all_metrics: List[Dict]) -> go.Figure:
 
     fig = go.Figure()
 
+    # DEBUG: Print what we're actually plotting
     if cpu:
+        print(f"[DEBUG] System Resources - CPU: {len(cpu_iterations)} points")
+        print(f"[DEBUG] CPU iterations (x): first={cpu_iterations[:3]}, last={cpu_iterations[-3:]}")
+        print(f"[DEBUG] CPU values (y): first={cpu[:3]}, last={cpu[-3:]}")
+        print(f"[DEBUG] CPU x range: {min(cpu_iterations)} to {max(cpu_iterations)}")
+        print(f"[DEBUG] CPU y range: {min(cpu)} to {max(cpu)}")
+        print(f"[DEBUG] CPU x type: {type(cpu_iterations[0])}, y type: {type(cpu[0])}")
+
         fig.add_trace(go.Scatter(
             x=cpu_iterations, y=cpu,
             mode='lines',
@@ -293,7 +301,18 @@ def create_system_resources_chart(all_metrics: List[Dict]) -> go.Figure:
             line=dict(color='#3498db', width=2)
         ))
 
+        # DEBUG: Check what Plotly received
+        print(f"[DEBUG] After CPU add_trace:")
+        print(f"[DEBUG]   fig.data[0].x type: {type(fig.data[0].x)}")
+        print(f"[DEBUG]   fig.data[0].y type: {type(fig.data[0].y)}")
+        print(f"[DEBUG]   fig.data[0].x[:3]: {list(fig.data[0].x[:3])}")
+        print(f"[DEBUG]   fig.data[0].y[:3]: {list(fig.data[0].y[:3])}")
+
     if ram:
+        print(f"[DEBUG] System Resources - RAM: {len(ram_iterations)} points")
+        print(f"[DEBUG] RAM iterations (x): first={ram_iterations[:3]}, last={ram_iterations[-3:]}")
+        print(f"[DEBUG] RAM values (y): first={ram[:3]}, last={ram[-3:]}")
+
         fig.add_trace(go.Scatter(
             x=ram_iterations, y=ram,
             mode='lines',
@@ -310,7 +329,7 @@ def create_system_resources_chart(all_metrics: List[Dict]) -> go.Figure:
         height=400,
         autosize=True,  # Allow horizontal sizing to container
         xaxis=dict(type='linear', fixedrange=True),
-        yaxis=dict(type='linear', range=[0, 100], fixedrange=True),
+        yaxis=dict(type='linear', fixedrange=True),
         uirevision=False
     )
 
@@ -442,6 +461,14 @@ def create_gpu_temperature_chart(all_metrics: List[Dict]) -> go.Figure:
             font=dict(size=16, color='gray')
         )
 
+    # DEBUG: Print what we're actually plotting
+    print(f"[DEBUG] GPU Temperature: {len(iterations)} points")
+    print(f"[DEBUG] GPU temp iterations (x): first={iterations[:3]}, last={iterations[-3:]}")
+    print(f"[DEBUG] GPU temps (y): first={temps[:3]}, last={temps[-3:]}")
+    print(f"[DEBUG] GPU temp x range: {min(iterations)} to {max(iterations)}")
+    print(f"[DEBUG] GPU temp y range: {min(temps)} to {max(temps)}")
+    print(f"[DEBUG] GPU temp x type: {type(iterations[0])}, y type: {type(temps[0])}")
+
     fig = go.Figure()
     fig.add_trace(go.Scatter(
         x=iterations, y=temps,
@@ -450,6 +477,13 @@ def create_gpu_temperature_chart(all_metrics: List[Dict]) -> go.Figure:
         line=dict(color='#e67e22', width=2),
         fill='tozeroy'
     ))
+
+    # DEBUG: Check what Plotly received
+    print(f"[DEBUG] After GPU temp add_trace:")
+    print(f"[DEBUG]   fig.data[0].x type: {type(fig.data[0].x)}")
+    print(f"[DEBUG]   fig.data[0].y type: {type(fig.data[0].y)}")
+    print(f"[DEBUG]   fig.data[0].x[:3]: {list(fig.data[0].x[:3])}")
+    print(f"[DEBUG]   fig.data[0].y[:3]: {list(fig.data[0].y[:3])}")
 
     # Add warning zone (80°C+)
     if max(temps) > 80:
@@ -544,6 +578,14 @@ def create_gpu_utilization_chart(all_metrics: List[Dict]) -> go.Figure:
             font=dict(size=16, color='gray')
         )
 
+    # DEBUG: Print what we're actually plotting
+    print(f"[DEBUG] GPU Utilization: {len(iterations)} points")
+    print(f"[DEBUG] GPU util iterations (x): first={iterations[:3]}, last={iterations[-3:]}")
+    print(f"[DEBUG] GPU utils (y): first={gpu_util[:3]}, last={gpu_util[-3:]}")
+    print(f"[DEBUG] GPU util x range: {min(iterations)} to {max(iterations)}")
+    print(f"[DEBUG] GPU util y range: {min(gpu_util)} to {max(gpu_util)}")
+    print(f"[DEBUG] GPU util x type: {type(iterations[0])}, y type: {type(gpu_util[0])}")
+
     fig = go.Figure()
     fig.add_trace(go.Scatter(
         x=iterations, y=gpu_util,
@@ -552,6 +594,13 @@ def create_gpu_utilization_chart(all_metrics: List[Dict]) -> go.Figure:
         line=dict(color='#9b59b6', width=2),
         fill='tozeroy'
     ))
+
+    # DEBUG: Check what Plotly received
+    print(f"[DEBUG] After GPU util add_trace:")
+    print(f"[DEBUG]   fig.data[0].x type: {type(fig.data[0].x)}")
+    print(f"[DEBUG]   fig.data[0].y type: {type(fig.data[0].y)}")
+    print(f"[DEBUG]   fig.data[0].x[:3]: {list(fig.data[0].x[:3])}")
+    print(f"[DEBUG]   fig.data[0].y[:3]: {list(fig.data[0].y[:3])}")
 
     fig.update_layout(
         title='GPU Utilization',
@@ -562,7 +611,7 @@ def create_gpu_utilization_chart(all_metrics: List[Dict]) -> go.Figure:
         height=400,
         autosize=True,  # Allow horizontal sizing to container
         xaxis=dict(type='linear', fixedrange=True),
-        yaxis=dict(type='linear', range=[0, 100], fixedrange=True),
+        yaxis=dict(type='linear', fixedrange=True),
         uirevision=False
     )
 
