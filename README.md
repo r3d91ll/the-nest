@@ -37,10 +37,10 @@ BDH/
 │   ├── experiments/             # Experimental analysis code
 │   └── utils/                   # SHARED UTILITIES (all experiments use these)
 │       ├── experiment_utils.py  # Clean-start, README generation, config helpers
-│       └── dashboard/           # UNIFIED DASHBOARD (independent of experiments)
+│       └── dashboard_v2/        # UNIFIED DASHBOARD (independent of experiments)
 │           ├── app.py           # Multi-page dashboard (port 8080)
-│           ├── pages/           # Gallery, experiment detail, create wizard
-│           └── components/      # Dashboard components (metrics, 3D viz, config)
+│           ├── pages/           # Home (gallery), experiment detail, inference
+│           └── components/      # Dashboard components (inference UI)
 │
 ├── experiments/                 # EXPERIMENT OUTPUTS (data producers)
 │   ├── phase1_text_enrichment/  # Liberal education curriculum (RUNNING)
@@ -119,7 +119,7 @@ cd experiments/pedagogical_curriculum_control
 # ═══════════════════════════════════════════════════════════════════
 
 # Launch unified dashboard (auto-discovers all experiments)
-python3 -m src.utils.dashboard.app --port 8080
+python3 -m src.utils.dashboard_v2.app --port 8080
 
 # Access at: http://localhost:8080
 # - Home page: Gallery of all experiments

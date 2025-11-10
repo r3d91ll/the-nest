@@ -164,14 +164,14 @@ BDH/
 │   ├── analysis/                # Analysis tools (Conveyance metrics)
 │   └── utils/                   # Shared utilities
 │       ├── experiment_utils.py  # Clean-start, README generation
-│       └── dashboard/           # Unified Dashboard (2025-11-05)
-│           ├── app.py              # Port 8080: Unified multi-page dashboard
-│           ├── pages/              # Dashboard pages (home, experiment detail, create)
-│           └── components/         # Reusable components
-│               ├── experiment_card.py    # Experiment discovery
-│               ├── experiment_config.py  # Dynamic config loader
-│               ├── live_metrics.py       # Metrics charts
-│               └── live_viz_3d.py        # 3D visualizations
+│       └── dashboard_v2/        # Unified Dashboard v2 (2025-11-10)
+│           ├── app.py              # Port 8080: Multi-page dashboard
+│           ├── pages/              # Home (gallery), experiment detail, inference
+│           │   ├── home.py            # Experiment gallery
+│           │   ├── experiment.py      # Metrics, README, config display
+│           │   └── inference.py       # Model inference interface
+│           └── components/         # Reusable UI components
+│               └── inference.py       # Inference interface component
 │
 ├── experiments/                  # Experiment outputs (14+ major experiments)
 │   ├── phase1_text_enrichment/  # 6-level liberal education curriculum
@@ -231,12 +231,12 @@ source venv/bin/activate
 python experiments/{experiment_name}/code/train.py --clean-start
 
 # Launch unified dashboard (browse and monitor all experiments)
-python -m src.utils.dashboard.app --port 8080
+python -m src.utils.dashboard_v2.app --port 8080
 ```
 
 ### Unified Dashboard
 
-**Location**: `src/utils/dashboard/app.py` (unified on 2025-11-05)
+**Location**: `src/utils/dashboard_v2/app.py` (v2 released 2025-11-10)
 
 **Port**: 8080 (default)
 
@@ -299,7 +299,7 @@ Before writing ANY code:
 **Experiments** write metrics → **Dashboard** discovers and displays them
 
 - ✅ Training scripts ONLY train (no dashboard coupling)
-- ✅ Dashboard runs independently from `src/utils/dashboard/`
+- ✅ Dashboard runs independently from `src/utils/dashboard_v2/`
 - ✅ Dashboard can monitor ANY experiment (running or completed)
 - ✅ Future: Dashboard can re-launch experiments for testing
 
@@ -506,9 +506,9 @@ for iteration in range(max_iters):
 
 ### Infrastructure
 - **`src/utils/experiment_utils.py`** - Clean-start, README generation utilities
-- **`src/utils/dashboard/app.py`** - Unified multi-page dashboard (port 8080)
-- **`src/utils/dashboard/pages/`** - Dashboard pages (home, experiment_detail, create)
-- **`src/utils/dashboard/components/`** - Reusable dashboard components
+- **`src/utils/dashboard_v2/app.py`** - Unified multi-page dashboard (port 8080)
+- **`src/utils/dashboard_v2/pages/`** - Dashboard pages (home, experiment, inference)
+- **`src/utils/dashboard_v2/components/`** - Reusable UI components
 
 ## Git-Ignored Files
 
@@ -551,6 +551,21 @@ pip install torch numpy matplotlib scikit-learn dash dash-bootstrap-components p
    - Updated CLAUDE.md and README.md
    - Removed all references to old dashboards
    - Single source of truth: `app.py`
+
+### 2025-11-10: Dashboard v2 Release
+
+1. **Dashboard v2 Improvements**:
+   - Fixed gradient norm chart (supports both key formats)
+   - GPU metrics now read from correct GPU (reads device from config)
+   - Added all 3 Hebbian metrics (encoder, decoder, encoder_v)
+   - Fixed GPU utilization scaling (0-100% range)
+   - Fixed time calculations (accurate elapsed/remaining from timestamps)
+   - Added GPU temperature tracking
+   - Display GPU ID in chart titles
+
+2. **Legacy Code Cleanup**:
+   - Removed `dashboard_legacy/` directory
+   - Single dashboard implementation: `dashboard_v2/`
 
 ### 2025-11-02: Dashboard Reorganization
 
