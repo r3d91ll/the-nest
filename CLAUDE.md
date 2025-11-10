@@ -2,6 +2,23 @@
 
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
+## **⚠️ CRITICAL: Stop Using Transformer Terminology**
+
+**BDH is NOT a Transformer.** Using Transformer concepts leads to fundamental misunderstandings.
+
+**READ THIS FIRST**: See `TRANSFORMER_VS_BDH.md` for complete architectural differences.
+
+**Key corrections when discussing BDH**:
+- ❌ "Layer 3" → ✅ "Iteration 3" (3rd pass through shared parameters)
+- ❌ "Context window" → ✅ "Block size" (training batch size, NOT memory limit)
+- ❌ "Freeze Layer 0" → ✅ "Cannot freeze iterations - they share parameters"
+- ❌ "Attention heads specialize" → ✅ "Heads partition dimensions"
+- ❌ "KV-cache memory" → ✅ "Hebbian attention state"
+
+**Correct mental model**: BDH iteratively refines representations through the SAME transformation, building complexity through residual accumulation and Hebbian strengthening. It is a recurrent dynamical system, not a feed-forward pipeline.
+
+---
+
 ## **Core Curiosity Protocol**
 
 ```text
@@ -482,8 +499,12 @@ for iteration in range(max_iters):
 
 ## Important Files
 
-- **`bdh.py`** - Core 6-layer model (500 lines)
+### Core Architecture
+- **`bdh.py`** - Core model implementation (shared encoder/decoder, iterative processing)
+- **`TRANSFORMER_VS_BDH.md`** - ⚠️ **READ THIS FIRST** - Critical architectural differences from Transformers
 - **`src/models/bdh_instrumented.py`** - Version with internal state capture for analysis
+
+### Infrastructure
 - **`src/utils/experiment_utils.py`** - Clean-start, README generation utilities
 - **`src/utils/dashboard/app.py`** - Unified multi-page dashboard (port 8080)
 - **`src/utils/dashboard/pages/`** - Dashboard pages (home, experiment_detail, create)

@@ -225,3 +225,40 @@ Previous runs compared against BUGGY treatment (per-head constraint):
 
 **Last Updated**: 2025-11-08 14:28
 **Status**: RUNNING (baseline for fixed treatment, GPU 1, screen session active)
+
+---
+
+## Experiment Terminated: 2025-11-08
+
+**Final Iteration**: 27,000 / 45,000 (60% complete)
+
+**Reason for Termination**: Training plateaued with no improvement for 10,000+ iterations.
+
+### Final Metrics
+- **Loss**: 0.4192 (stuck in 0.35-0.45 range since iteration 15K)
+- **Accuracy**: 84.4% (oscillating 82-88%, never exceeded 90%)
+- **Layer 0 Active Neurons**: 65,536 (256 neurons/timestep)
+- **Layer 0 Utilization**: 102.4%
+
+### Key Findings
+
+1. **Plateau Behavior**: Loss stabilized around 0.35-0.40 at 15K iterations and showed no further improvement through 27K iterations.
+
+2. **Comparison to L0 (85-constrained)**:
+   - Control reached plateau faster than L0
+   - L0 showed occasional spikes to 99%+ accuracy
+   - L0 final performance superior (lower loss, higher accuracy)
+
+3. **Layer 0 Observations**:
+   - All 256 neurons per timestep activated consistently
+   - Diffuse activation pattern (no specialization)
+   - Higher neuron count did NOT improve performance
+
+### Conclusion
+
+**Unconstrained Layer 0 (256 neurons) does not provide advantage over constrained (85 neurons).**
+
+The 85-neuron constraint forces cleaner primitive representations and achieves better final performance. This experiment was terminated to conserve compute resources, as continued training was unlikely to yield improvement beyond the established plateau.
+
+**Recommendation**: Use Layer 0 top-k constraint (85 neurons) for future experiments.
+

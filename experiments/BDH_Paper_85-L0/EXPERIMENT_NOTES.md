@@ -327,5 +327,58 @@ All runs with the buggy per-head constraint:
 
 ---
 
-**Last Updated**: 2025-11-08 14:28
-**Status**: RUNNING (FIXED global top-k, GPU 0, screen session active)
+## Experiment Terminated: 2025-11-08 19:45
+
+**Final Iteration**: 63,590 / 100,000 (63.6% complete)
+**Reason for Termination**: Training plateaued with minimal improvement after iteration 20K.
+
+### Final Metrics (Iterations 62K-63K)
+
+- **Average Loss**: 0.2306 (vs 0.2639 at iter 15-20K = only 12% improvement over 43K iterations)
+- **Average Accuracy**: 91.38% (vs 90.80% at iter 15-20K = only 0.6% improvement)
+
+**Bi-Modal Pattern Observed**:
+- **Easy examples** (alphabet repetitions): Loss 0.0002-0.04, Accuracy 99.2-100%, D_eff 73, β 1.05
+- **Hard examples** (syllable combinations): Loss 0.33-0.45, Accuracy 82-88%, D_eff 15, β 0.00
+
+### Layer Activation Pattern (Stable Since 20K)
+
+```
+Layer 0:  0.029 activation (45 neurons)    - SPARSE ENCODER
+Layer 1:  1.021 activation (19,610 neurons) - DOMINANT PROCESSOR
+Layer 2:  0.624 activation (7,946 neurons)  - Secondary processor
+Layers 3-11: Declining activation (5,689 → 3,140 neurons)
+```
+
+### Conclusion
+
+**✅ What Worked:**
+- 85-neuron Layer 0 constraint successfully induced two-stage encoder-processor architecture
+- Layer 0 learned sparse character primitive encoding
+- Layer 1 emerged as dominant pattern processor
+- Network achieved near-perfect performance on repetitive alphabet sequences
+
+**❌ What Failed:**
+- **Curriculum too shallow**: Alphabet + synthetic syllables lacked natural language depth
+- **Minimal generalization**: Network memorized alphabet but couldn't learn syllable patterns
+- **Early plateau**: Meaningful learning stopped at ~20K iterations
+- **Inference disappointing**: Model couldn't generate coherent text beyond trained patterns
+
+### Critical Insight: Curriculum Depth Hypothesis
+
+The tight pedagogical curriculum (characters → syllables) was **insufficient for continued learning**. The network exhausted the learning potential of this simple curriculum around 20K iterations and entered a memorization regime.
+
+**Key Question**: Would the same architecture with **natural text curriculum** (no staged pedagogy) show continued improvement?
+
+**Hypothesis**: The 85-neuron constraint helped GIVEN the shallow curriculum (forced abstraction), but natural language complexity might drive layer specialization even WITHOUT the constraint.
+
+### Next Experiments
+
+1. **BDH_Paper_85-Control_Natural** - Unconstrained model, natural text, no pedagogy
+2. Re-evaluate whether staged pedagogical curricula are necessary or harmful
+3. Test if curriculum **complexity** matters more than curriculum **structure**
+
+---
+
+**Last Updated**: 2025-11-08 19:45
+**Status**: TERMINATED (at 63,590 iterations due to plateau)

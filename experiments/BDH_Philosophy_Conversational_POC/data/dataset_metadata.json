@@ -1,0 +1,20 @@
+{
+  "total_characters": 13357261,
+  "total_chunks": 13430,
+  "classical_texts": 2645,
+  "discussion_chunks": 10785,
+  "sources": {
+    "classical": [
+      "plato_euthyphro",
+      "plato_apology",
+      "plato_republic_1",
+      "aristotle_ethics",
+      "descartes_meditations"
+    ],
+    "stack_exchange": "computer_science"
+  },
+  "composition": {
+    "classical_pct": 19.694713328369325,
+    "discussion_pct": 80.30528667163068
+  }
+}

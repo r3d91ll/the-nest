@@ -30,7 +30,7 @@ import torch
 import torch.nn as nn
 from torch.nn import functional as F
 
-from bdh import BDH
+from bdh import BDH, BDHConfig
 
 # Add src to path for utilities
 sys.path.insert(0, str(BDH_ROOT / 'src'))
@@ -336,7 +336,10 @@ def main():
     print("Initializing Model")
     print("="*80)
 
-    model = BDH(CONFIG['model']).to(device)
+    # Create BDHConfig from dict (filter out layer0_topk, it's used in training loop)
+    config_params = {k: v for k, v in CONFIG['model'].items() if k != 'layer0_topk'}
+    model_config = BDHConfig(**config_params)
+    model = BDH(model_config).to(device)
 
     total_params = sum(p.numel() for p in model.parameters())
     print(f"\nModel: {CONFIG['model']['n_layer']} layers × {CONFIG['model']['n_embd']}D × {CONFIG['model']['n_head']} heads")
