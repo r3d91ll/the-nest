@@ -4,6 +4,7 @@ Configuration Page - GPU and System Settings
 Manage GPU role assignments and other dashboard configuration.
 """
 
+import sys
 import dash
 from dash import html, dcc, callback, Input, Output, State, ALL, ctx
 import dash_bootstrap_components as dbc
@@ -22,8 +23,11 @@ from dashboard.config_loader import (
 )
 
 
+_gpu_warning_shown = False  # Only show warning once per session
+
 def get_gpu_utilization():
     """Get current GPU utilization via nvidia-smi"""
+    global _gpu_warning_shown
     try:
         result = subprocess.run(
             ['nvidia-smi', '--query-gpu=index,utilization.gpu,memory.used,memory.total,temperature.gpu',
@@ -34,6 +38,9 @@ def get_gpu_utilization():
         )
 
         if result.returncode != 0:
+            if not _gpu_warning_shown:
+                print(f"Warning: nvidia-smi returned non-zero exit code: {result.returncode}", file=sys.stderr)
+                _gpu_warning_shown = True
             return {}
 
         utilization = {}
@@ -50,7 +57,20 @@ def get_gpu_utilization():
                     'temp_c': int(parts[4])
                 }
         return utilization
-    except Exception:
+    except FileNotFoundError:
+        if not _gpu_warning_shown:
+            print("Warning: nvidia-smi not found. GPU stats unavailable.", file=sys.stderr)
+            _gpu_warning_shown = True
+        return {}
+    except subprocess.TimeoutExpired:
+        if not _gpu_warning_shown:
+            print("Warning: nvidia-smi timed out. GPU stats unavailable.", file=sys.stderr)
+            _gpu_warning_shown = True
+        return {}
+    except Exception as e:
+        if not _gpu_warning_shown:
+            print(f"Warning: GPU stats unavailable: {e}", file=sys.stderr)
+            _gpu_warning_shown = True
         return {}
 
 

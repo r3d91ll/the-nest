@@ -12,13 +12,12 @@ The Nest provides:
 
 ## Directory Structure
 
-```
+```text
 the-nest/
 ├── models/                    # Model architectures
 │   ├── bdh/                   # BDH - Hebbian learning architecture
-│   │   ├── model.py           # Core BDH model
-│   │   ├── bdh_instrumented.py
-│   │   └── bdh_metrics.py
+│   │   ├── model.py           # Core BDH model (BDH, BDHConfig)
+│   │   └── README.md          # Architecture documentation
 │   └── titans/                # Titans - Test-time memorization (coming soon)
 │
 ├── dashboard/                 # The Nest monitoring UI
@@ -36,10 +35,11 @@ the-nest/
 │   ├── analysis/              # Analysis tools
 │   └── utils/                 # Experiment utilities, reporting
 │
-├── experiments/               # Training experiments (gitignored)
-│   └── {experiment_name}/
+├── experiments/               # Training experiments
+│   ├── bdh_classic_10m/       # Reference: Byte-level BDH (~10M params)
+│   ├── bdh_tokenized_10m/     # Reference: BPE tokenized BDH (~10M params)
+│   └── {your_experiment}/
 │       ├── README.md
-│       ├── config.yaml
 │       ├── code/
 │       └── runs/
 │
@@ -51,20 +51,30 @@ the-nest/
 
 ## Quick Start
 
+### Installation
+```bash
+git clone https://github.com/r3d91ll/the-nest.git
+cd the-nest
+python -m venv venv
+source venv/bin/activate
+pip install torch numpy matplotlib dash dash-bootstrap-components plotly psutil requests
+```
+
+### Run Reference Experiments
+```bash
+# Classic BDH (byte-level, ~10M params)
+python experiments/bdh_classic_10m/code/train.py
+
+# Or tokenized BDH (BPE, ~10M params)
+python experiments/bdh_tokenized_10m/code/train.py
+```
+
 ### Launch Dashboard
 ```bash
-cd the-nest
-source venv/bin/activate
 python -m dashboard.app --port 8080
 ```
 
-Access at: http://localhost:8080
-
-### Run Training
-```bash
-cd experiments/{experiment_name}
-python code/train.py --config config.yaml
-```
+Access at: [http://localhost:8080](http://localhost:8080)
 
 ## Model Architectures
 

@@ -408,12 +408,16 @@ def create_system_chart(metrics, config=None):
             # Use GPU with highest average utilization
             gpu_id = max(gpu_util_avg.items(), key=lambda x: x[1])[0]
 
-    # Collect GPU metrics from the correct GPU
+    # Collect GPU metrics from the correct GPU (with matching iterations)
     gpu_util = []
+    gpu_util_iters = []
     gpu_mem = []
+    gpu_mem_iters = []
     gpu_temp = []
+    gpu_temp_iters = []
 
     for m in metrics:
+        iteration = m.get('iteration', 0)
         # If we know which GPU, use those specific metrics
         if gpu_id is not None:
             util = m.get(f'gpu{gpu_id}_util', None)
@@ -427,10 +431,13 @@ def create_system_chart(metrics, config=None):
 
         if util is not None:
             gpu_util.append(util)
+            gpu_util_iters.append(iteration)
         if mem is not None:
             gpu_mem.append(mem)
+            gpu_mem_iters.append(iteration)
         if temp is not None:
             gpu_temp.append(temp)
+            gpu_temp_iters.append(iteration)
 
     if not gpu_util and not gpu_mem and not gpu_temp:
         return go.Figure().add_annotation(
@@ -450,7 +457,7 @@ def create_system_chart(metrics, config=None):
 
     if gpu_util:
         fig.add_trace(go.Scatter(
-            x=iterations[:len(gpu_util)],
+            x=gpu_util_iters,
             y=gpu_util,
             mode='lines',
             name='GPU Util %',
@@ -459,7 +466,7 @@ def create_system_chart(metrics, config=None):
 
     if gpu_mem:
         fig.add_trace(go.Scatter(
-            x=iterations[:len(gpu_mem)],
+            x=gpu_mem_iters,
             y=gpu_mem,
             mode='lines',
             name='GPU Memory (MB)',
@@ -468,7 +475,7 @@ def create_system_chart(metrics, config=None):
 
     if gpu_temp:
         fig.add_trace(go.Scatter(
-            x=iterations[:len(gpu_temp)],
+            x=gpu_temp_iters,
             y=gpu_temp,
             mode='lines',
             name='GPU Temp (°C)',
@@ -894,8 +901,8 @@ def update_tab(active_tab, n, search):
                             html.Tr([
                                 html.Td(f"{m['iteration']:,}"),
                                 html.Td(f"{m.get('loss', m.get('train_loss', m.get('loss_task', m.get('loss_total', 0)))):.4f}"),
-                                # Calculate perplexity from loss if not explicitly logged
-                                html.Td(f"{m.get('perplexity', 2.718281828 ** m.get('loss', m.get('train_loss', m.get('loss_task', m.get('loss_total', 0)))) if 'loss' in m or 'train_loss' in m else 0):.2f}"),
+                                # Calculate perplexity from loss if not explicitly logged (with overflow protection)
+                                html.Td(f"{m.get('perplexity', 2.718281828 ** min(m.get('loss', m.get('train_loss', m.get('loss_task', m.get('loss_total', 0)))), 700) if 'loss' in m or 'train_loss' in m else 0):.2f}"),
                                 html.Td(f"{m.get('learning_rate', 0):.2e}") if 'learning_rate' in m else None
                             ]) for m in reversed(recent_metrics)
                         ])
