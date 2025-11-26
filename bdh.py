@@ -106,7 +106,7 @@ class BDH(nn.Module):
         elif isinstance(module, nn.Embedding):
             nn.init.normal_(module.weight, mean=0.0, std=0.02)
 
-    def forward(self, idx, targets=None):
+    def forward(self, idx, targets=None, return_hebbian_stats=False):
         C = self.config
 
         B, T = idx.size()
@@ -119,7 +119,17 @@ class BDH(nn.Module):
         # actually helps with training
         x = self.ln(x)  # B, 1, T, D
 
-        for level in range(C.n_layer):
+        # Track Hebbian statistics across all iterations
+        # Note: BDH has ONE shared structure, iterated through n_layer times
+        # These are iterations (like layers of paint), not separate layers (like cake)
+        hebbian_stats = {
+            'x_activation_rate': [],  # Density (fraction of non-zero activations)
+            'y_activation_rate': [],  # Density (fraction of non-zero activations)
+            'x_latent_before_relu': [],  # Stats of x_latent BEFORE ReLU (for analysis)
+            'xy_sparse_magnitude': []
+        }
+
+        for level in range(C.n_layer):  # 'level' = iteration number
             x_latent = x @ self.encoder
 
             x_sparse = F.relu(x_latent)  # B, nh, T, N
@@ -133,7 +143,26 @@ class BDH(nn.Module):
 
             y_latent = yKV @ self.encoder_v
             y_sparse = F.relu(y_latent)
-            xy_sparse = x_sparse * y_sparse  # B, nh, T, N
+            xy_sparse = x_sparse * y_sparse  # B, nh, T, N - Hebbian gating
+
+            # Capture Hebbian statistics
+            if return_hebbian_stats:
+                with torch.no_grad():
+                    # Activation rate = fraction of NON-ZERO elements (density)
+                    hebbian_stats['x_activation_rate'].append((x_sparse > 0).float().mean().item())
+                    hebbian_stats['y_activation_rate'].append((y_sparse > 0).float().mean().item())
+
+                    # Capture x_latent stats BEFORE ReLU for weight analysis
+                    hebbian_stats['x_latent_before_relu'].append({
+                        'mean': x_latent.mean().item(),
+                        'std': x_latent.std().item(),
+                        'min': x_latent.min().item(),
+                        'max': x_latent.max().item(),
+                        'pct_positive': (x_latent > 0).float().mean().item(),
+                        'pct_negative': (x_latent < 0).float().mean().item()
+                    })
+
+                    hebbian_stats['xy_sparse_magnitude'].append(xy_sparse.norm().item())
 
             xy_sparse = self.drop(xy_sparse)
 
@@ -148,6 +177,38 @@ class BDH(nn.Module):
         if targets is not None:
             loss = F.cross_entropy(logits.view(-1, logits.size(-1)), targets.view(-1))
 
+        if return_hebbian_stats:
+            # Average across iterations (all iterations use the SAME shared parameters)
+            x_activation_avg = sum(hebbian_stats['x_activation_rate']) / len(hebbian_stats['x_activation_rate'])
+            y_activation_avg = sum(hebbian_stats['y_activation_rate']) / len(hebbian_stats['y_activation_rate'])
+
+            # Aggregate x_latent stats
+            x_latent_stats = hebbian_stats['x_latent_before_relu']
+            x_latent_avg = {
+                'mean': sum(s['mean'] for s in x_latent_stats) / len(x_latent_stats),
+                'std': sum(s['std'] for s in x_latent_stats) / len(x_latent_stats),
+                'min': min(s['min'] for s in x_latent_stats),
+                'max': max(s['max'] for s in x_latent_stats),
+                'pct_positive': sum(s['pct_positive'] for s in x_latent_stats) / len(x_latent_stats),
+                'pct_negative': sum(s['pct_negative'] for s in x_latent_stats) / len(x_latent_stats)
+            }
+
+            avg_stats = {
+                # Corrected metric names (activation rate = density)
+                'x_activation_rate': x_activation_avg,
+                'y_activation_rate': y_activation_avg,
+                # True sparsity = 1 - activation_rate
+                'x_sparsity': 1.0 - x_activation_avg,
+                'y_sparsity': 1.0 - y_activation_avg,
+                # Weight analysis
+                'x_latent_before_relu': x_latent_avg,
+                'xy_sparse_magnitude': sum(hebbian_stats['xy_sparse_magnitude']) / len(hebbian_stats['xy_sparse_magnitude']),
+                # Legacy keys for backwards compatibility with v12/v13 dashboard
+                'x_sparse_sparsity': x_activation_avg,  # DEPRECATED: Actually activation rate
+                'y_sparse_sparsity': y_activation_avg   # DEPRECATED: Actually activation rate
+            }
+            return logits, loss, avg_stats
+
         return logits, loss
 
     @torch.no_grad()
@@ -158,7 +219,7 @@ class BDH(nn.Module):
         temperature: float = 1.0,
         top_k: int | None = None,
     ) -> torch.Tensor:
-        for _ in range(max_new_tokens):
+        for i in range(max_new_tokens):
             idx_cond = idx
             logits, _ = self(idx_cond)
             logits = logits[:, -1, :] / temperature
@@ -167,5 +228,13 @@ class BDH(nn.Module):
                 logits[logits < values[:, [-1]]] = float("-inf")
             probs = F.softmax(logits, dim=-1)
             idx_next = torch.multinomial(probs, num_samples=1)
+
+            # Concatenate and explicitly clean up intermediate tensors
             idx = torch.cat((idx, idx_next), dim=1)
+            del logits, probs, idx_next
+
+            # Periodic cleanup: every 10 tokens instead of every token (much faster)
+            if i % 10 == 0 and idx.device.type == 'cuda':
+                torch.cuda.empty_cache()
+
         return idx

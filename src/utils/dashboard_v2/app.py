@@ -1,17 +1,15 @@
 #!/usr/bin/env python3
 """
-BDH Dashboard v2.0 - Clean, BDH-Native Implementation
+The Nest - Neural Network Training Management Platform
 
-Built from scratch with correct BDH terminology and concepts.
-No Transformer assumptions.
+Model-agnostic training management for deep learning research.
+Currently supporting BDH, with planned support for Mamba, Transformers, and more.
 
-Key principles:
-- "Iterations" not "Layers" (shared parameters applied repeatedly)
-- "Block size" = training batch size, NOT context window
-- Hebbian learning = synaptic strengthening, not just gradient descent
-- Unlimited sequence length via recurrent state
-
-See: ../../TRANSFORMER_VS_BDH.md for architectural details
+Features:
+- Monitoring: Track active training runs and metrics
+- Evaluation: Model inference, neural microscope, run comparisons
+- Datasets: Dataset creation and tokenizer management
+- Create Training: Launch new training runs
 
 Usage:
     python -m src.utils.dashboard_v2.app [--port PORT]
@@ -34,29 +32,61 @@ app = dash.Dash(
     use_pages=True  # Enable multi-page support
 )
 
-app.title = "BDH Training Dashboard v2"
+app.title = "The Nest - Training Platform"
 
 # Navigation bar
 navbar = dbc.Navbar(
     dbc.Container([
         dbc.Row([
+            # Logo and Brand
             dbc.Col([
                 html.A(
                     dbc.Row([
-                        dbc.Col(html.I(className="bi bi-brain me-2", style={'fontSize': '1.5rem'})),
-                        dbc.Col(dbc.NavbarBrand("BDH Dashboard", className="ms-2")),
+                        dbc.Col(html.I(className="bi bi-egg-fill me-2", style={'fontSize': '1.5rem'})),
+                        dbc.Col(dbc.NavbarBrand("The Nest", className="ms-2")),
                     ], align="center", className="g-0"),
                     href="/",
                     style={"textDecoration": "none"},
                 )
             ], width="auto"),
+
+            # Dropdown Menu
+            dbc.Col([
+                dbc.Nav([
+                    dbc.DropdownMenu([
+                        dbc.DropdownMenuItem([
+                            html.I(className="bi bi-activity me-2"),
+                            "Monitoring"
+                        ], href="/monitoring"),
+                        dbc.DropdownMenuItem([
+                            html.I(className="bi bi-graph-up me-2"),
+                            "Evaluation"
+                        ], href="/evaluation"),
+                        dbc.DropdownMenuItem(divider=True),
+                        dbc.DropdownMenuItem([
+                            html.I(className="bi bi-database me-2"),
+                            "Datasets"
+                        ], href="/datasets", disabled=True),
+                        dbc.DropdownMenuItem([
+                            html.I(className="bi bi-play-circle me-2"),
+                            "Create Training"
+                        ], href="/create", disabled=True),
+                        dbc.DropdownMenuItem(divider=True),
+                        dbc.DropdownMenuItem([
+                            html.I(className="bi bi-gear me-2"),
+                            "Configuration"
+                        ], href="/config"),
+                    ], label="Menu", nav=True, className="ms-2"),
+                ], navbar=True, className="me-auto"),
+            ], className="flex-grow-1"),
+
+            # Version badge
             dbc.Col([
                 html.Div([
-                    html.Span("Baby Dragon Hatchling", className="text-muted small me-3"),
-                    html.Span("v2.0 - BDH-Native", className="badge bg-success")
+                    html.Span("v2.0 - Model Agnostic", className="badge bg-success")
                 ])
-            ], className="ms-auto text-end"),
-        ], className="w-100"),
+            ], className="ms-auto text-end", width="auto"),
+        ], className="w-100 align-items-center"),
     ], fluid=True),
     color="dark",
     dark=True,
@@ -79,14 +109,17 @@ def main():
     args = parser.parse_args()
 
     print("=" * 70)
-    print("BDH Dashboard v2.0 - Clean BDH-Native Implementation")
+    print("The Nest v2.0 - Neural Network Training Management Platform")
     print("=" * 70)
     print(f"\nStarting dashboard on http://localhost:{args.port}")
-    print("\nKey Features:")
-    print("  ✓ Correct BDH terminology (iterations, not layers)")
-    print("  ✓ Hebbian learning metrics")
-    print("  ✓ Unlimited sequence visualization")
-    print("  ✓ No Transformer assumptions")
+    print("\nFeatures:")
+    print("  ✓ Monitoring: Track active training runs")
+    print("  ✓ Evaluation: Inference, visualization, comparisons (coming soon)")
+    print("  ✓ Datasets: Dataset management (coming soon)")
+    print("  ✓ Create Training: Launch new runs (coming soon)")
+    print("\nCurrently Supporting:")
+    print("  • BDH (Baby Dragon Hatchling)")
+    print("  • Future: Mamba, Transformers, and more")
     print("\nPress Ctrl+C to stop")
     print("=" * 70)
     print()

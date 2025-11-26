@@ -119,7 +119,7 @@ def check_existing_checkpoints(output_dir: Path, verbose: bool = True) -> List[P
             print(f"Found {len(existing)} checkpoints")
     """
     checkpoint_patterns = ['checkpoint_*.pt', 'checkpoint_*.pth', '*.ckpt']
-    existing_checkpoints = []
+    existing_checkpoints: list[Path] = []
 
     for pattern in checkpoint_patterns:
         existing_checkpoints.extend(output_dir.glob(pattern))

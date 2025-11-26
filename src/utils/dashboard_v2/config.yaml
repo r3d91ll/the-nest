@@ -1,0 +1,27 @@
+gpu_roles:
+  cuda:2:
+    role: inference
+    assignment: null
+    experiment_id: null
+    notes: Smaller GPU - good for inference
+  cuda:0:
+    role: training
+    assignment: open
+    experiment_id: null
+    notes: ''
+tokenizers:
+  byte-level:
+    path: null
+    vocab_size: 256
+    description: Raw byte encoding (0-255)
+  bpe-32k:
+    path: src/bdh_tokenizers/tokenizers/bdh_bpe_32k/tokenizer.json
+    vocab_size: 32000
+    description: BPE tokenizer with 32K vocabulary
+paths:
+  experiments_dir: ./experiments
+  datasets_dir: ./training-datasets
+  tokenizers_dir: ./src/bdh_tokenizers/tokenizers
+dashboard:
+  refresh_interval_ms: 5000
+  max_log_lines: 1000

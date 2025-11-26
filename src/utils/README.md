@@ -57,6 +57,27 @@ Core experiment utilities for training scripts:
 - `_format_param_count()` - Human-readable format (e.g., "403.2M")
 - `_format_curriculum()` - Format curriculum as markdown
 
+### report_generator.py
+
+PDF report generation for experiment status reports:
+
+**Features:**
+- Comprehensive PDF reports with experiment details, dataset composition, training metrics, and checkpoint inventory
+- Automatic chart generation (training curves, dataset pie charts)
+- Markdown README parsing and formatting
+- Shareable reports for colleagues (typically 200-500KB)
+
+**Usage:**
+```bash
+# Quick usage with convenience script
+./generate_report.sh BDH_v12_Unified_Dataset
+
+# Direct Python usage
+python -m src.utils.report_generator --run experiments/BDH_v12_Unified_Dataset/runs/20251118_162424
+```
+
+See `REPORT_GENERATOR_GUIDE.md` for detailed documentation.
+
 ### Example Files
 
 - `EXAMPLE_clean_start_usage.py` - Examples for clean-start utilities
