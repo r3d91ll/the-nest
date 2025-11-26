@@ -1,0 +1,2 @@
+# This file ensures the experiments/ directory is tracked by git.
+# Individual experiments are excluded by .gitignore except for reference examples.

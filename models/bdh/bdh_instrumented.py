@@ -11,7 +11,7 @@ This extends the base BDH to capture:
 import torch
 import torch.nn.functional as F
 from torch import nn
-from bdh import BDH, BDHConfig
+from .model import BDH, BDHConfig
 from typing import Dict, List
 import numpy as np
 

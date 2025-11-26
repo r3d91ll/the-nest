@@ -31,7 +31,7 @@ from dataclasses import dataclass
 # Add parent directories to path for imports
 sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), '../..')))
 
-from bdh import BDH, BDHConfig
+from models.bdh import BDH, BDHConfig
 from src.training import CheckpointManager, MetricsLogger
 from src.utils.dashboard.components.grokking_metrics import (
     detect_gap_collapse,

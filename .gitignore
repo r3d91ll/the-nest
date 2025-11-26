@@ -6,21 +6,30 @@
 # =============================================================================
 
 # -----------------------------------------------------------------------------
-# EXPERIMENTS - Most excluded (kept locally, not pushed to GitHub)
+# EXPERIMENTS - Directory tracked, contents excluded by default
 # -----------------------------------------------------------------------------
-experiments/
+# Keep experiments/ directory structure
+!experiments/
+experiments/*
 
-# EXCEPTION: Reference experiments (included in repo)
+# EXCEPTION: Reference BDH experiments (included in repo)
 !experiments/bdh_classic_10m/
 !experiments/bdh_classic_10m/**
 !experiments/bdh_tokenized_10m/
 !experiments/bdh_tokenized_10m/**
 
-# But still exclude their runs/ and data/ directories
+# But still exclude their runs/ and data/ directories (large artifacts)
 experiments/bdh_classic_10m/runs/
 experiments/bdh_classic_10m/data/
 experiments/bdh_tokenized_10m/runs/
 experiments/bdh_tokenized_10m/data/
+
+# -----------------------------------------------------------------------------
+# LOCAL DOCUMENTATION (not for public repo)
+# -----------------------------------------------------------------------------
+docs/
+interfaces/
+results/
 
 # -----------------------------------------------------------------------------
 # TRAINING DATASETS - All excluded (large files)
