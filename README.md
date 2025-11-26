@@ -51,7 +51,8 @@ the-nest/
 
 ## Quick Start
 
-### Installation
+### Step 1: Installation
+
 ```bash
 git clone https://github.com/r3d91ll/the-nest.git
 cd the-nest
@@ -60,21 +61,48 @@ source venv/bin/activate
 pip install torch numpy matplotlib dash dash-bootstrap-components plotly psutil requests
 ```
 
-### Run Reference Experiments
-```bash
-# Classic BDH (byte-level, ~10M params)
-python experiments/bdh_classic_10m/code/train.py
+### Step 2: Download Dataset
 
-# Or tokenized BDH (BPE, ~10M params)
-python experiments/bdh_tokenized_10m/code/train.py
+The reference experiments use the Tiny Shakespeare dataset (~1MB):
+
+```bash
+python scripts/download_shakespeare.py
 ```
 
-### Launch Dashboard
+This creates `training-datasets/shakespeare/input.txt`.
+
+### Step 3: Launch Dashboard
+
+Start the monitoring dashboard first (in a separate terminal):
+
 ```bash
+source venv/bin/activate
 python -m dashboard.app --port 8080
 ```
 
 Access at: [http://localhost:8080](http://localhost:8080)
+
+### Step 4: Run Training
+
+In another terminal, start a reference experiment:
+
+```bash
+source venv/bin/activate
+
+# Option A: Classic BDH (byte-level, ~10M params)
+python experiments/bdh_classic_10m/code/train.py
+
+# Option B: Tokenized BDH (BPE, ~10M params)
+# Requires: pip install tokenizers
+python experiments/bdh_tokenized_10m/code/train.py
+```
+
+### Step 5: Monitor Progress
+
+Open [http://localhost:8080](http://localhost:8080) in your browser:
+- **Home**: See your experiment appear in the gallery
+- **Click experiment**: View live loss curves, GPU usage, Hebbian metrics
+- **Evaluation**: Test the model with text generation once training completes
 
 ## Model Architectures
 
