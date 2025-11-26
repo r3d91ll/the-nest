@@ -204,7 +204,7 @@ def load_model(experiment_name, run_name, checkpoint_name, tokenizer_override=No
             tokenizer_path = run_config.get('tokenizer_path') if config_file.exists() else None
 
         if tokenizer_path is not None:
-            # Explicit tokenizer specified
+            # Explicit tokenizer specified (optional - src/bdh_tokenizers not in git repo)
             try:
                 from src.bdh_tokenizers import BDHTokenizer
 

@@ -743,11 +743,12 @@ def update_tab(active_tab, n, search):
         latest = metrics[-1]
         config = load_config(latest_run)
 
-        # Calculate progress metrics
+        # Calculate progress metrics (with validation)
         current_iter = latest['iteration']
-        max_iters = config.get('max_iters', 58593)
-        progress_pct = (current_iter / max_iters) * 100
-        remaining_iters = max_iters - current_iter
+        raw_max_iters = config.get('max_iters', 58593)
+        max_iters = raw_max_iters if isinstance(raw_max_iters, (int, float)) and raw_max_iters > 0 else 58593
+        progress_pct = (current_iter / max_iters) * 100 if max_iters > 0 else 0
+        remaining_iters = max(max_iters - current_iter, 0)
 
         # Calculate elapsed time from timestamps
         first_timestamp = metrics[0].get('timestamp', 0)
@@ -939,7 +940,7 @@ def update_tab(active_tab, n, search):
     elif active_tab == "config":
         config = load_config(latest_run)
 
-        # Get GPU allocation info
+        # Get GPU allocation info (optional - src/utils not in git repo)
         try:
             from src.utils.neural_microscope_config import GPUAllocator
             allocator = GPUAllocator()
