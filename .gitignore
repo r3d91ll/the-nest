@@ -171,10 +171,9 @@ test_*.py
 !experiments/bdh_tokenized_10m/launch.sh
 
 # -----------------------------------------------------------------------------
-# INFRASTRUCTURE NOT READY FOR PUBLIC
+# SRC/ - Legacy location (kept locally, not in git)
 # -----------------------------------------------------------------------------
-src/continual_learning/
-src/dataset_generation/
-src/dataset_infrastructure/
-src/schemas/
-src/bdh_cl_reference/
+# The src/ directory is kept locally for backwards compatibility with
+# running experiments, but infrastructure/ is the canonical location in git.
+# When current experiments complete, src/ can be removed entirely.
+src/
