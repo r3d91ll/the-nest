@@ -27,6 +27,7 @@ experiments/bdh_tokenized_10m/data/
 # -----------------------------------------------------------------------------
 # LOCAL DOCUMENTATION (not for public repo)
 # -----------------------------------------------------------------------------
+CLAUDE.md
 docs/
 interfaces/
 results/
@@ -86,7 +87,6 @@ training_logs/
 
 # Except core documentation
 !README.md
-!CLAUDE.md
 !TRANSFORMER_VS_BDH.md
 !CONTRIBUTING.md
 !LICENSE.md
