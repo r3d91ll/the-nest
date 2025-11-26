@@ -6,9 +6,21 @@
 # =============================================================================
 
 # -----------------------------------------------------------------------------
-# EXPERIMENTS - All excluded (kept locally, not pushed to GitHub)
+# EXPERIMENTS - Most excluded (kept locally, not pushed to GitHub)
 # -----------------------------------------------------------------------------
 experiments/
+
+# EXCEPTION: Reference experiments (included in repo)
+!experiments/bdh_classic_10m/
+!experiments/bdh_classic_10m/**
+!experiments/bdh_tokenized_10m/
+!experiments/bdh_tokenized_10m/**
+
+# But still exclude their runs/ and data/ directories
+experiments/bdh_classic_10m/runs/
+experiments/bdh_classic_10m/data/
+experiments/bdh_tokenized_10m/runs/
+experiments/bdh_tokenized_10m/data/
 
 # -----------------------------------------------------------------------------
 # TRAINING DATASETS - All excluded (large files)
@@ -146,6 +158,8 @@ test_*.py
 # Shell scripts (local utilities)
 *.sh
 !scripts/*.sh
+!experiments/bdh_classic_10m/launch.sh
+!experiments/bdh_tokenized_10m/launch.sh
 
 # -----------------------------------------------------------------------------
 # INFRASTRUCTURE NOT READY FOR PUBLIC
