@@ -54,7 +54,8 @@ def load_metrics(run_path):
                 for line in f:
                     try:
                         metrics.append(json.loads(line))
-                    except:
+                    except json.JSONDecodeError:
+                        # Skip malformed lines
                         continue
 
     # Sort by iteration to ensure proper ordering when combining phases
@@ -73,7 +74,8 @@ def load_config(run_path):
     try:
         with open(config_file) as f:
             return json.load(f)
-    except:
+    except (json.JSONDecodeError, OSError) as e:
+        print(f"Warning: Could not load config from {config_file}: {e}")
         return {}
 
 
@@ -85,8 +87,8 @@ def load_readme(exp_path):
 
     try:
         return readme_file.read_text()
-    except:
-        return "Error loading README.md"
+    except OSError as e:
+        return f"Error loading README.md: {e}"
 
 
 def create_loss_chart(metrics):
@@ -150,11 +152,15 @@ def create_perplexity_chart(metrics):
     """Perplexity over time (exp(loss))"""
     import math
 
+    def safe_exp(x, max_val=700):
+        """Compute exp(x) with overflow protection"""
+        return math.exp(min(x, max_val))
+
     fig = go.Figure()
 
     iterations = [m['iteration'] for m in metrics]
-    # Calculate perplexity from loss
-    perplexity = [math.exp(m.get('train_loss', m.get('loss', 0))) for m in metrics]
+    # Calculate perplexity from loss (with overflow protection)
+    perplexity = [safe_exp(m.get('train_loss', m.get('loss', 0))) for m in metrics]
 
     fig.add_trace(go.Scatter(
         x=iterations,
@@ -685,50 +691,9 @@ def control_auto_refresh(active_tab, search):
     CRITICAL: Auto-refresh causes memory leaks and crashes!
     Keep DISABLED to prevent dashboard crashes during long training runs.
     """
-    import time
-
     # ALWAYS DISABLED to prevent memory leaks
     # TODO: Add manual refresh button instead
     return True
-
-    # OLD CODE (memory leak - disabled):
-    # Disable if not on metrics tab
-    if active_tab != 'metrics':
-        return True  # Disabled
-
-    # Disable if no experiment selected
-    if not search or '?path=' not in search:
-        return True  # Disabled
-
-    # Check if experiment is actively running (metrics updated in last 2 minutes)
-    exp_path = search.split('?path=')[1]
-    runs_dir = Path(exp_path) / "runs"
-
-    if not runs_dir.exists():
-        return True  # Disabled - no runs
-
-    runs = [r for r in runs_dir.iterdir() if r.is_dir() and not r.name.startswith('.')]
-    if not runs:
-        return True  # Disabled - no runs
-
-    # Check latest run for recent activity
-    latest_run = max(runs, key=lambda r: r.stat().st_mtime)
-
-    # Check for metrics files
-    metrics_files = [
-        latest_run / "metrics.jsonl",
-        latest_run / "phase1_metrics.jsonl",
-        latest_run / "phase2_metrics.jsonl",
-    ]
-
-    for metrics_file in metrics_files:
-        if metrics_file.exists():
-            age_seconds = time.time() - metrics_file.stat().st_mtime
-            if age_seconds < 120:  # Updated in last 2 minutes
-                return False  # Enabled - experiment is running!
-
-    # No recent activity - disable refresh
-    return True  # Disabled
 
 
 @callback(

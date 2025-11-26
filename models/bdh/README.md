@@ -107,7 +107,7 @@ We've added BPE tokenization support for scaling experiments.
 - Slightly more complex pipeline
 - Different semantic granularity
 
-See `src/bdh_tokenizers/` for tokenizer infrastructure.
+See `experiments/bdh_tokenized_10m/code/train.py` for BPE tokenizer integration.
 
 ## Example Experiments
 
@@ -169,14 +169,9 @@ optimizer = torch.optim.AdamW(
 
 ```
 models/bdh/
-├── README.md                    # This file
-├── __init__.py                  # Package exports (BDH, BDHConfig)
-├── model.py                     # Core BDH model implementation
-├── bdh_instrumented.py          # BDH with internal state capture
-├── bdh_metrics.py               # Hebbian metrics tracking
-├── layer_metrics.py             # Per-iteration metric analysis
-├── linguistic_laws.py           # Zipf's law validation
-└── progressive_linguistic_testing.py  # Language emergence tests
+├── README.md        # This file
+├── __init__.py      # Package exports (BDH, BDHConfig)
+└── model.py         # Core BDH model implementation
 ```
 
 ## Research Focus

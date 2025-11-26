@@ -78,6 +78,7 @@ class BDH(nn.Module):
     def __init__(self, config: BDHConfig):
         super().__init__()
         assert config.vocab_size is not None
+        assert config.n_layer > 0, "n_layer must be at least 1"
         self.config = config
         nh = config.n_head
         D = config.n_embd

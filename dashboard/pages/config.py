@@ -338,7 +338,9 @@ def refresh_tokenizer_table(_):
             path_display = "N/A (byte-level)"
         else:
             path_obj = Path(path)
-            if path_obj.exists() or (Path.cwd() / path).exists():
+            # Resolve relative paths from BDH root (3 levels up from this file)
+            resolved_path = path_obj if path_obj.is_absolute() else Path(__file__).parent.parent.parent / path
+            if resolved_path.exists():
                 path_status = dbc.Badge("OK", color="success")
             else:
                 path_status = dbc.Badge("Missing", color="danger")

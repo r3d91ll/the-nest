@@ -171,11 +171,19 @@ class DashboardConfig:
         for gpu in detected:
             if gpu.device_id in gpu_roles:
                 role_config = gpu_roles[gpu.device_id]
-                gpu.role = GPURole(role_config.get('role', 'training'))
+                try:
+                    gpu.role = GPURole(role_config.get('role', 'training'))
+                except ValueError:
+                    print(f"Warning: Invalid GPU role '{role_config.get('role')}' for {gpu.device_id}, using default")
+                    gpu.role = GPURole.TRAINING
 
                 # Assignment only applies to training GPUs
                 if gpu.role == GPURole.TRAINING:
-                    gpu.assignment = GPUAssignment(role_config.get('assignment', 'open'))
+                    try:
+                        gpu.assignment = GPUAssignment(role_config.get('assignment', 'open'))
+                    except ValueError:
+                        print(f"Warning: Invalid GPU assignment '{role_config.get('assignment')}' for {gpu.device_id}, using default")
+                        gpu.assignment = GPUAssignment.OPEN
                     gpu.experiment_id = role_config.get('experiment_id')
 
                 gpu.notes = role_config.get('notes', '')

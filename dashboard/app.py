@@ -103,9 +103,10 @@ app.layout = html.Div([
 
 
 def main():
-    parser = argparse.ArgumentParser(description="BDH Training Dashboard v2")
+    parser = argparse.ArgumentParser(description="The Nest - Neural Network Training Management Platform")
     parser.add_argument('--port', type=int, default=8080, help='Port to run dashboard on (default: 8080)')
     parser.add_argument('--host', type=str, default='0.0.0.0', help='Host to bind to (default: 0.0.0.0)')
+    parser.add_argument('--debug', action='store_true', help='Enable debug mode (default: False)')
     args = parser.parse_args()
 
     print("=" * 70)
@@ -127,7 +128,7 @@ def main():
     app.run(
         host=args.host,
         port=args.port,
-        debug=True
+        debug=args.debug
     )
 
 
