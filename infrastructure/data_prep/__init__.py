@@ -1,14 +1,14 @@
 """
-BDH Data Loaders and Dataset Infrastructure
+Data Preparation Utilities
 
-Reusable dataset loaders for all experiments.
+Standalone scripts for preparing training datasets:
+- generate_arithmetic_simple.py: Simple arithmetic expressions
+- generate_math_undergrad.py: Undergraduate math problems
+- prepare_arc_dataset.py: ARC benchmark dataset
+- prepare_gsm8k_dataset.py: GSM8K math word problems
+- prepare_math_dataset.py: MATH competition problems
 
-Key components:
-- Phase3Dataset: PostgreSQL curriculum loader with CharTokenizer
-- CharTokenizer: Fixed vocabulary order (sequential token IDs, not UTF-8 bytes)
+Usage:
+    python -m infrastructure.data_prep.prepare_arc_dataset
+    python infrastructure/data_prep/prepare_gsm8k_dataset.py
 """
-
-from .phase3_dataset import Phase3Dataset
-from .char_tokenizer import CharTokenizer
-
-__all__ = ['Phase3Dataset', 'CharTokenizer']
