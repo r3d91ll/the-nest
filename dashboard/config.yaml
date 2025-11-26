@@ -1,12 +1,17 @@
 gpu_roles:
   cuda:2:
-    role: inference
-    assignment: null
-    experiment_id: null
-    notes: Smaller GPU - good for inference
-  cuda:0:
     role: training
     assignment: open
+    experiment_id: null
+    notes: ''
+  cuda:0:
+    role: do_not_use
+    assignment: null
+    experiment_id: null
+    notes: ''
+  cuda:1:
+    role: do_not_use
+    assignment: null
     experiment_id: null
     notes: ''
 tokenizers:
