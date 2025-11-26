@@ -1,163 +1,174 @@
-# Original
-input.txt
+# =============================================================================
+# BDH Repository .gitignore
+# =============================================================================
+# This repo contains only the core BDH model and utilities.
+# Experiments, datasets, and training artifacts are kept locally.
+# =============================================================================
 
-# Python
-__pycache__/
-*.py[cod]
-*$py.class
-*.so
-.Python
-venv/
-env/
-ENV/
-.venv
-pip-log.txt
-pip-delete-this-directory.txt
-.pytest_cache/
+# -----------------------------------------------------------------------------
+# EXPERIMENTS - Directory tracked, contents excluded by default
+# -----------------------------------------------------------------------------
+# Keep experiments/ directory structure
+!experiments/
+experiments/*
 
-# Training datasets (large files)
-training-datasets/arc
-training-datasets/arithmetic
-training-datasets/audio
-training-datasets/gsm9k
-training-datasets/images
-training-datasets/MATH
-training-datasets/math-primitives
-training-datasets/progressive_texts
-training-datasets/python_examples
-ARC-AGI/
+# EXCEPTION: Reference BDH experiments (included in repo)
+!experiments/bdh_classic_10m/
+!experiments/bdh_classic_10m/**
+!experiments/bdh_tokenized_10m/
+!experiments/bdh_tokenized_10m/**
 
-# Pedagogy data files (large, generated)
-training-datasets/pedagogies/compositional/
-training-datasets/pedagogies/separated/
-training-datasets/pedagogies/level1_kitchen_sink/data/
-training-datasets/pedagogies/level2_flash_cards/data/
-training-datasets/pedagogies/L3-L5_easypeasy/
+# But still exclude their runs/ and data/ directories (large artifacts)
+experiments/bdh_classic_10m/runs/
+experiments/bdh_classic_10m/data/
+experiments/bdh_tokenized_10m/runs/
+experiments/bdh_tokenized_10m/data/
 
-# Keep pedagogy generation scripts and small foundation
-!training-datasets/pedagogies/*.py
-!training-datasets/pedagogies/*.md
-!training-datasets/pedagogies/correct_foundation/
+# -----------------------------------------------------------------------------
+# LOCAL DOCUMENTATION (not for public repo)
+# -----------------------------------------------------------------------------
+docs/
+interfaces/
+results/
 
-# Experiment models and results (large files)
-experiments/*/models/
-experiments/*/results/
+# -----------------------------------------------------------------------------
+# TRAINING DATASETS - All excluded (large files)
+# -----------------------------------------------------------------------------
+training-datasets/
 
-# Model files
+# -----------------------------------------------------------------------------
+# MODEL FILES & CHECKPOINTS
+# -----------------------------------------------------------------------------
 *.pt
 *.pth
 *.safetensors
 *.ckpt
+*.bin
 *.npz
 *.npy
 *.pkl
 *.pickle
+*.h5
+*.hdf5
 
-# Training logs
+# -----------------------------------------------------------------------------
+# TRAINING ARTIFACTS
+# -----------------------------------------------------------------------------
 *.log
-training_logs/
+*.jsonl
 logs/
+runs/
+checkpoints/
+training_logs/
 
-# Dashboard logs (src/utils/dashboard/)
-src/utils/dashboard/*.log
-src/utils/dashboard/**/*.log
+# -----------------------------------------------------------------------------
+# TEMPORARY/WORKING FILES
+# -----------------------------------------------------------------------------
+# Screenshots and images
+*.png
+*.jpg
+*.jpeg
+*.gif
+*.pdf
 
-# Keep experiment code and documentation
-!experiments/*/code/**
-!experiments/*/README.md
+# Planning documents (keep locally)
+*_PLAN.md
+*_DESIGN.md
+*_STATUS.md
+*_SUMMARY.md
+*_ANALYSIS.md
+*_RECOMMENDATION.md
+*_WORKFLOW.md
+*_GUIDE.md
+*_AUDIT.md
+*_COMPLETE.md
+*_FEATURE.md
 
-# Jupyter notebooks checkpoints
-.ipynb_checkpoints/
+# Except core documentation
+!README.md
+!CLAUDE.md
+!TRANSFORMER_VS_BDH.md
+!CONTRIBUTING.md
+!LICENSE.md
 
-# IDE
+# -----------------------------------------------------------------------------
+# PYTHON
+# -----------------------------------------------------------------------------
+__pycache__/
+**/__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+.pytest_cache/
+.mypy_cache/
+*.egg-info/
+dist/
+build/
+eggs/
+*.egg
+
+# Virtual environments
+venv/
+env/
+ENV/
+.venv/
+pip-log.txt
+pip-delete-this-directory.txt
+
+# -----------------------------------------------------------------------------
+# NODE.JS (if any JS tooling)
+# -----------------------------------------------------------------------------
+node_modules/
+package-lock.json
+yarn.lock
+
+# -----------------------------------------------------------------------------
+# IDE & EDITORS
+# -----------------------------------------------------------------------------
 .vscode/
 .idea/
 *.swp
 *.swo
 *~
+*.sublime-*
 
-# OS
+# -----------------------------------------------------------------------------
+# OS FILES
+# -----------------------------------------------------------------------------
 .DS_Store
 Thumbs.db
-.mypy_cache/*
-experiments/math_competition/results_*
-experiments/reasoning_engine/data/*
-experiments/math_competition/layer_analysis/*
-experiments/reasoning_engine/runs/balanced
-experiments/reasoning_engine/runs/finetune_*
-experiments/unified_analysis/unified_layer_analysis.json
-*/__pycache__/*
+Desktop.ini
 
-experiments/reasoning_engine/code/__pycache__/*
-experiments/reasoning_engine/runs/balanced_*
-experiments/phase1_text_enrichment/data/*
-experiments/phase1_text_enrichment/*.jsonl
+# -----------------------------------------------------------------------------
+# JUPYTER
+# -----------------------------------------------------------------------------
+.ipynb_checkpoints/
+*.ipynb
 
-# Benchmark data and results
-benchmarks/results/
-benchmarks/arc/
-benchmarks/*/data/
-
-# Experiment runs (metrics, checkpoints, outputs)
-experiments/*/runs/
-experiments/*/runs/**
-*.jsonl
-
-# Python cache (comprehensive)
-**/__pycache__/
-*.pyc
-experiments/phase3_hierarchical_curriculum/data/*
-
-experiments/phase3_hierarchical_curriculum/data/CORPUS_MANIFEST.json
-experiments/phase3_hierarchical_curriculum/data/specializations/programming/PROGRAMMING_MANIFEST.json
-training-datasets/pedagogies/*
-training-datasets/pedagogies/*
-experiments/bdh_1b/data/math_facts
-experiments/bdh_1b/data/preambles
-experiments/bdh_1b/data/phase2_language
-experiments/bdh_1b/data/phase2_math
-experiments/bdh_1b/data/phase3_cs
-experiments/bdh_1b/data/phase3_language
-experiments/bdh_1b/data/phase3_math
-experiments/bdh_1b/data/phase4_cs
-experiments/bdh_1b/data/phase4_language
-experiments/bdh_1b/data/phase4_math
-experiments/bdh_1b/data/phase5_cs
-experiments/bdh_1b/data/phase5_language
-experiments/bdh_1b/data/phase5_math
-experiments/bdh_1b/data/samples
-experiments/bdh_1b/data/vocabulary_iterations
-experiments/bdh_1b/data/wiktionary_cache.json
-experiments/bdh_1b/data/*.log
-
-training-datasets/pedagogies/*
-training-datasets/ubuntu_dialogue/
-training-datasets/WebstersDict_Kaggle/
-training-datasets/wiktionary/
-training-datasets/gsm8k/
-experiments/BDH_Paper_500M/data/gsm8k
-experiments/BDH_Paper_500M/data/ubuntu_dialogue
-src/utils/dashboard/INFERENCE_TAB_SPECIFICATION.md
-experiments/bdh_1b/data/GENERATION_IMPROVEMENTS.md
-experiments/BDH_Paper_500M/CURRICULUM_SETUP.md
-experiments/BDH_Paper_500M/DASHBOARD_FIXES.md
-experiments/BDH_Paper_500M/DASHBOARD_READY.md
-experiments/BDH_Paper_500M/EXPERIMENT_NOTES.md
-experiments/BDH_Paper_500M/PRETRAINING_VALIDATION_STRATEGY.md
-experiments/BDH_Paper_500M/READY_TO_TRAIN.md
-experiments/BDH_Paper_500M/SETUP_STATUS.md
-experiments/BDH_Paper_500M/VALIDATION_REQUIREMENTS.md
-experiments/BDH_Paper_500M/data/DATA_SOURCES.md
-experiments/pedagogical_curriculum_longform/data/DATA_SOURCES.md
-training-datasets/Python for Kids_ A Playful Introduction to Programming \[Briggs 2012-12-22].pdf
-training-datasets/Tiny Introduction to JavaScript \[2nd ed].pdf
-training-datasets/gsm8k/train.txt
-training-datasets/gsm8k/test.txt
-training-datasets/pedagogies/correct_foundation/foundation.txt
-docs/research/VALIDATION_BUG_ANALYSIS.md
-experiments/bdh_1b/DATA_GENERATION_STATUS.md
-experiments/bdh_1b/EXPERIMENT_STATUS.md
-experiments/bdh_1b/IMPLEMENTATION_STATUS.md
-experiments/bdh_1b/INTERLEAVED_TRAINING_ARCHITECTURE.md
-experiments/bdh_1b/DATA_GENERATION_READY.md
+# -----------------------------------------------------------------------------
+# MISC
+# -----------------------------------------------------------------------------
+input.txt
+ARC-AGI/
 archive/
+benchmarks/
+docs/research/
+
+# Temporary test files
+test_*.py
+!tests/test_*.py
+
+# Shell scripts (local utilities)
+*.sh
+!scripts/*.sh
+!experiments/bdh_classic_10m/launch.sh
+!experiments/bdh_tokenized_10m/launch.sh
+
+# -----------------------------------------------------------------------------
+# SRC/ - Legacy location (kept locally, not in git)
+# -----------------------------------------------------------------------------
+# The src/ directory is kept locally for backwards compatibility with
+# running experiments, but infrastructure/ is the canonical location in git.
+# When current experiments complete, src/ can be removed entirely.
+src/
