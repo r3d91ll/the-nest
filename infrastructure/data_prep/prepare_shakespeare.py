@@ -34,7 +34,7 @@ def download_shakespeare():
     print(f"\nDownloading from: {SHAKESPEARE_URL}")
 
     try:
-        response = requests.get(SHAKESPEARE_URL)
+        response = requests.get(SHAKESPEARE_URL, timeout=30)
         response.raise_for_status()
         text = response.text
 

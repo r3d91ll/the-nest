@@ -288,8 +288,8 @@ def create_training_run(
     if not dataset:
         return dbc.Alert("Selected dataset not found.", color="danger")
 
-    # Generate run ID
-    timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
+    # Generate run ID (include microseconds to prevent collision)
+    timestamp = datetime.now().strftime("%Y%m%d_%H%M%S_%f")[:21]  # Truncate microseconds
     run_id = f"{exp_name}_{timestamp}"
 
     # Build CONFIG structure
