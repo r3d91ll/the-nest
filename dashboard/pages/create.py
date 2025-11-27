@@ -267,7 +267,7 @@ layout = dbc.Container([
     prevent_initial_call=True,
 )
 def create_training_run(
-    n_clicks,
+    _n_clicks,  # Required by Dash but unused
     exp_name, exp_version, exp_hypothesis,
     n_layer, n_embd, n_head, mlp_mult, vocab_size, dropout,
     block_size, batch_size, max_iters, lr, weight_decay,
@@ -327,7 +327,7 @@ def create_training_run(
         },
         "tokenizer": {
             "method": tokenizer_method or "byte",
-            "vocab_size": 256 if tokenizer_method == "byte" else 32000,
+            "vocab_size": 256 if (tokenizer_method or "byte") == "byte" else 32000,
         },
         "device": device or "cuda:0",
     }

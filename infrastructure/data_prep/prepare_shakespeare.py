@@ -1,4 +1,3 @@
-#!/usr/bin/env python3
 """
 Prepare Shakespeare Dataset for BDH Training
 
@@ -12,6 +11,8 @@ This is the simplest dataset - just a single text file download.
 Output:
 - training-datasets/shakespeare/input.txt
 """
+
+import sys
 
 import requests
 from pathlib import Path
@@ -53,7 +54,7 @@ def main():
 
     if text is None:
         print("\n✗ Failed to download Shakespeare dataset")
-        return
+        sys.exit(1)
 
     # Create directory and save
     DATASETS_DIR.mkdir(parents=True, exist_ok=True)
