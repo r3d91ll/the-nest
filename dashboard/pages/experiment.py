@@ -20,47 +20,17 @@ import torch
 import plotly.graph_objects as go
 from plotly.subplots import make_subplots
 
+from dashboard.utils.registry import (
+    load_configured_run,
+    load_runs_registry,
+    save_runs_registry,
+    delete_configured_run,
+)
+
 # Add BDH root to path for model imports
 BDH_ROOT = Path(__file__).parent.parent.parent  # dashboard/pages -> dashboard -> BDH root
 EXPERIMENTS_DIR = BDH_ROOT / "experiments"
-RUNS_REGISTRY_PATH = EXPERIMENTS_DIR / "runs_registry.json"
 sys.path.insert(0, str(BDH_ROOT))
-
-
-def load_configured_run(run_id):
-    """Load a configured run from the registry by ID."""
-    if not RUNS_REGISTRY_PATH.exists():
-        return None
-    try:
-        with open(RUNS_REGISTRY_PATH) as f:
-            runs = json.load(f)
-        for run in runs:
-            if run.get('id') == run_id:
-                return run
-    except:
-        pass
-    return None
-
-
-def save_runs_registry(runs):
-    """Save runs registry."""
-    RUNS_REGISTRY_PATH.parent.mkdir(parents=True, exist_ok=True)
-    with open(RUNS_REGISTRY_PATH, 'w') as f:
-        json.dump(runs, f, indent=2)
-
-
-def delete_configured_run(run_id):
-    """Delete a configured run from the registry."""
-    if not RUNS_REGISTRY_PATH.exists():
-        return False
-    try:
-        with open(RUNS_REGISTRY_PATH) as f:
-            runs = json.load(f)
-        runs = [r for r in runs if r.get('id') != run_id]
-        save_runs_registry(runs)
-        return True
-    except:
-        return False
 
 # Components removed - inference moved to separate Evaluation page
 
@@ -1797,24 +1767,25 @@ def handle_launch_training(n_clicks, run_id):
         log_file = run_dir / "training.log"
         device = config.get('device', 'cuda:0')
 
-        # Use nohup to run in background
-        cmd = f"nohup {sys.executable} {train_script} --run-dir {run_dir} --device {device} > {log_file} 2>&1 &"
-
-        subprocess.Popen(cmd, shell=True, cwd=str(BDH_ROOT))
+        # Launch training in background without shell=True
+        with open(log_file, 'w') as log:
+            subprocess.Popen(
+                [sys.executable, str(train_script), '--run-dir', str(run_dir), '--device', device],
+                stdout=log,
+                stderr=subprocess.STDOUT,
+                cwd=str(BDH_ROOT),
+                start_new_session=True  # Detach from parent process group
+            )
 
         # 5. Update the run status in registry
-        if RUNS_REGISTRY_PATH.exists():
-            with open(RUNS_REGISTRY_PATH) as f:
-                runs = json.load(f)
-
-            for r in runs:
-                if r.get('id') == run_id:
-                    r['status'] = 'launched'
-                    r['run_path'] = str(run_dir)
-                    r['launched_at'] = datetime.now().isoformat()
-                    break
-
-            save_runs_registry(runs)
+        runs = load_runs_registry()
+        for r in runs:
+            if r.get('id') == run_id:
+                r['status'] = 'launched'
+                r['run_path'] = str(run_dir)
+                r['launched_at'] = datetime.now().isoformat()
+                break
+        save_runs_registry(runs)
 
         return dbc.Alert([
             html.I(className="bi bi-check-circle me-2"),

@@ -6,26 +6,18 @@ Mirrors the CONFIG structure from train.py scripts.
 
 import json
 from datetime import datetime
-from pathlib import Path
 
 import dash
 from dash import html, dcc, callback, Input, Output, State
 import dash_bootstrap_components as dbc
 
+from dashboard.utils.registry import (
+    load_training_datasets,
+    load_runs_registry,
+    save_runs_registry,
+)
+
 dash.register_page(__name__, path='/create', name='Create Training', order=4)
-
-# Registry paths
-PROJECT_ROOT = Path(__file__).parent.parent.parent
-REGISTRY_PATH = PROJECT_ROOT / "training-datasets" / "training_registry.json"
-RUNS_REGISTRY_PATH = PROJECT_ROOT / "experiments" / "runs_registry.json"
-
-
-def load_training_datasets():
-    """Load training datasets from registry."""
-    if REGISTRY_PATH.exists():
-        with open(REGISTRY_PATH) as f:
-            return json.load(f)
-    return []
 
 
 def get_dataset_options():
@@ -247,21 +239,6 @@ layout = dbc.Container([
 # =============================================================================
 # Callbacks
 # =============================================================================
-
-def load_runs_registry():
-    """Load runs registry."""
-    if RUNS_REGISTRY_PATH.exists():
-        with open(RUNS_REGISTRY_PATH) as f:
-            return json.load(f)
-    return []
-
-
-def save_runs_registry(runs):
-    """Save runs registry."""
-    RUNS_REGISTRY_PATH.parent.mkdir(parents=True, exist_ok=True)
-    with open(RUNS_REGISTRY_PATH, 'w') as f:
-        json.dump(runs, f, indent=2)
-
 
 @callback(
     Output("training-run-output", "children"),

@@ -13,23 +13,13 @@ from datetime import datetime
 import subprocess
 import re
 
+from dashboard.utils.registry import load_runs_registry
+
 dash.register_page(__name__, path='/monitoring', name='Monitoring', order=1)
 
 # Find BDH experiments directory
 BDH_ROOT = Path(__file__).parent.parent.parent  # dashboard/pages -> dashboard -> BDH root
 EXPERIMENTS_DIR = BDH_ROOT / "experiments"
-RUNS_REGISTRY_PATH = EXPERIMENTS_DIR / "runs_registry.json"
-
-
-def load_configured_runs():
-    """Load configured runs from registry (created but not yet launched)."""
-    if RUNS_REGISTRY_PATH.exists():
-        try:
-            with open(RUNS_REGISTRY_PATH) as f:
-                return json.load(f)
-        except:
-            return []
-    return []
 
 
 def get_running_experiments():
@@ -142,7 +132,7 @@ def discover_experiments():
     running_exps = get_running_experiments()
 
     # First, add configured runs from registry (only those not yet launched)
-    configured_runs = load_configured_runs()
+    configured_runs = load_runs_registry()
     for run in configured_runs:
         status = run.get('status', 'configured')
         # Only show runs that are still in "configured" state
