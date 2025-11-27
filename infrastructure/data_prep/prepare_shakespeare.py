@@ -40,7 +40,7 @@ def download_shakespeare():
 
         print(f"  ✓ Downloaded {len(text):,} characters")
 
-    except Exception as e:
+    except requests.RequestException as e:
         print(f"  ✗ Error downloading: {e}")
         return None
 
