@@ -282,6 +282,12 @@ def create_training_run(
     if not dataset_id:
         return dbc.Alert("Please select a training dataset.", color="warning")
 
+    if not tokenizer_method:
+        return dbc.Alert("Please select a tokenizer method.", color="warning")
+
+    if not device:
+        return dbc.Alert("Please select a GPU device.", color="warning")
+
     # Load dataset info
     datasets = load_training_datasets()
     dataset = next((d for d in datasets if d['id'] == dataset_id), None)
@@ -326,10 +332,10 @@ def create_training_run(
             "train_split": float(train_split) if train_split is not None else 0.9,
         },
         "tokenizer": {
-            "method": tokenizer_method or "byte",
-            "vocab_size": 256 if (tokenizer_method or "byte") == "byte" else 32000,
+            "method": tokenizer_method,
+            "vocab_size": 256 if tokenizer_method == "byte" else 32000,
         },
-        "device": device or "cuda:0",
+        "device": device,
     }
 
     # Create run entry
