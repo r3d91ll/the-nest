@@ -13,6 +13,8 @@ from datetime import datetime
 import subprocess
 import re
 
+from dashboard.utils.registry import load_runs_registry
+
 dash.register_page(__name__, path='/monitoring', name='Monitoring', order=1)
 
 # Find BDH experiments directory
@@ -116,7 +118,7 @@ def get_running_experiments():
 
 def discover_experiments():
     """
-    Discover all experiments with runs.
+    Discover all experiments with runs, including configured runs from registry.
 
     Returns:
         List of dicts with experiment metadata
@@ -128,6 +130,30 @@ def discover_experiments():
 
     # Get running experiment status
     running_exps = get_running_experiments()
+
+    # First, add configured runs from registry (only those not yet launched)
+    configured_runs = load_runs_registry()
+    for run in configured_runs:
+        status = run.get('status', 'configured')
+        # Only show runs that are still in "configured" state
+        # "launched" runs will appear via folder discovery
+        if status == 'configured':
+            config = run.get('config', {})
+            model = config.get('model', {})
+            experiments.append({
+                'name': run.get('name', 'Unknown'),
+                'path': None,  # No folder yet
+                'run_id': run.get('id'),
+                'runs_count': 0,
+                'latest_run': 'Not launched',
+                'last_modified': datetime.fromisoformat(run.get('created', datetime.now().isoformat())),
+                'config': config,
+                'description': config.get('experiment', {}).get('hypothesis', ''),
+                'running': False,
+                'gpu': config.get('device'),
+                'pid': None,
+                'status': 'configured',  # Special status for configured but not launched
+            })
 
     for exp_dir in EXPERIMENTS_DIR.iterdir():
         if not exp_dir.is_dir():
@@ -206,6 +232,34 @@ def discover_experiments():
     return experiments
 
 
+def check_run_status(run_path):
+    """Check if a run has an error status."""
+    if not run_path:
+        return None
+    status_file = Path(run_path) / "status.json"
+    if status_file.exists():
+        try:
+            with open(status_file) as f:
+                return json.load(f)
+        except:
+            pass
+    # Also check config.json for error status
+    config_file = Path(run_path) / "config.json"
+    if config_file.exists():
+        try:
+            with open(config_file) as f:
+                config = json.load(f)
+                if config.get('status') == 'error':
+                    return {
+                        'status': 'error',
+                        'error_type': config.get('error', 'Unknown error'),
+                        'error_message': config.get('error', '')
+                    }
+        except:
+            pass
+    return None
+
+
 def create_experiment_card(exp):
     """Create a card for an experiment"""
 
@@ -218,9 +272,50 @@ def create_experiment_card(exp):
         n_head = m.get('n_head', '?')
         model_info = f"{n_layer} iterations × {n_embd}D × {n_head} heads"
 
+    # Check if this is a configured (not launched) run
+    is_configured = exp.get('status') == 'configured'
+
+    # Check for error status in the latest run
+    error_status = None
+    if exp.get('path'):
+        runs_dir = Path(exp['path']) / "runs"
+        if runs_dir.exists():
+            runs = sorted([r for r in runs_dir.iterdir() if r.is_dir()],
+                         key=lambda r: r.stat().st_mtime, reverse=True)
+            if runs:
+                error_status = check_run_status(runs[0])
+
     # Status badges
     status_badges = []
-    if exp.get('running', False):
+
+    # Check for error first
+    if error_status and error_status.get('status') == 'error':
+        error_type = error_status.get('error_type', 'Error')
+        status_badges.append(
+            dbc.Badge([
+                html.I(className="bi bi-exclamation-triangle-fill me-1"),
+                "Error" if error_type != "OOM" else "OOM"
+            ], color="danger", className="me-2")
+        )
+    elif is_configured:
+        # Configured but not launched
+        status_badges.append(
+            dbc.Badge([
+                html.I(className="bi bi-gear me-1"),
+                "Ready to Launch"
+            ], color="warning", className="me-2")
+        )
+        # GPU badge for target device
+        gpu = exp.get('gpu', 'Unknown')
+        if gpu:
+            gpu_display = gpu.replace('cuda:', 'GPU ') if 'cuda' in str(gpu) else gpu
+            status_badges.append(
+                dbc.Badge([
+                    html.I(className="bi bi-gpu-card me-1"),
+                    gpu_display
+                ], color="info", className="me-2")
+            )
+    elif exp.get('running', False):
         # Running badge
         status_badges.append(
             dbc.Badge([
@@ -228,10 +323,9 @@ def create_experiment_card(exp):
                 "Running"
             ], color="success", className="me-2")
         )
-
         # GPU badge
         gpu = exp.get('gpu', 'Unknown')
-        gpu_display = gpu.replace('cuda:', 'GPU').upper() if 'cuda' in gpu else gpu
+        gpu_display = gpu.replace('cuda:', 'GPU ') if 'cuda' in str(gpu) else gpu
         status_badges.append(
             dbc.Badge([
                 html.I(className="bi bi-gpu-card me-1"),
@@ -245,6 +339,24 @@ def create_experiment_card(exp):
                 "Stopped"
             ], color="secondary", className="me-2")
         )
+
+    # Different footer for configured vs existing experiments
+    if is_configured:
+        footer_content = dbc.Button(
+            [html.I(className="bi bi-eye me-2"), "View Config"],
+            href=f"/experiment?run_id={exp.get('run_id')}",
+            color="warning",
+            size="sm"
+        )
+        runs_info = "Not launched yet"
+    else:
+        footer_content = dbc.Button(
+            [html.I(className="bi bi-eye me-2"), "View Experiment"],
+            href=f"/experiment?path={exp['path']}",
+            color="primary",
+            size="sm"
+        )
+        runs_info = f"{exp['runs_count']} run(s)"
 
     return dbc.Card([
         dbc.CardHeader([
@@ -262,19 +374,12 @@ def create_experiment_card(exp):
             ], className="mb-2"),
             html.Div([
                 html.I(className="bi bi-folder me-2"),
-                html.Span(f"{exp['runs_count']} run(s)", className="small me-3"),
+                html.Span(runs_info, className="small me-3"),
                 html.I(className="bi bi-clock me-2"),
                 html.Span(exp['last_modified'].strftime("%Y-%m-%d %H:%M"), className="small"),
             ]),
         ]),
-        dbc.CardFooter([
-            dbc.Button(
-                [html.I(className="bi bi-eye me-2"), "View Experiment"],
-                href=f"/experiment?path={exp['path']}",
-                color="primary",
-                size="sm"
-            )
-        ])
+        dbc.CardFooter([footer_content])
     ], className="mb-3 shadow-sm")
 
 
@@ -287,9 +392,15 @@ layout = html.Div([
                 "Training Monitoring"
             ]),
             html.P("Monitor all training experiments and runs", className="lead text-muted"),
-            html.Hr(),
-        ])
+        ], width=9),
+        dbc.Col([
+            dbc.Button([
+                html.I(className="bi bi-arrow-clockwise me-2"),
+                "Refresh"
+            ], id="manual-refresh-btn", color="outline-secondary", size="sm", className="mt-2"),
+        ], width=3, className="text-end"),
     ]),
+    html.Hr(),
 
     dbc.Row([
         dbc.Col([
@@ -297,18 +408,17 @@ layout = html.Div([
         ])
     ]),
 
-    # Manual refresh only (removed auto-refresh per user request)
-    # Graphs in experiment detail page auto-update every 10 seconds
-    # User can manually refresh home page if needed
-    dcc.Interval(id='gallery-refresh', interval=999999999, n_intervals=0)  # Effectively disabled
+    # Auto-refresh every 15 seconds to catch status updates
+    dcc.Interval(id='gallery-refresh', interval=15000, n_intervals=0)
 ])
 
 
 @callback(
     Output('experiment-gallery', 'children'),
-    Input('gallery-refresh', 'n_intervals')
+    Input('gallery-refresh', 'n_intervals'),
+    Input('manual-refresh-btn', 'n_clicks'),
 )
-def update_gallery(n):
+def update_gallery(n_intervals, n_clicks):
     """Update experiment gallery"""
     experiments = discover_experiments()
 

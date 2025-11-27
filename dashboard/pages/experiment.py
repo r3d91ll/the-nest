@@ -20,6 +20,13 @@ import torch
 import plotly.graph_objects as go
 from plotly.subplots import make_subplots
 
+from dashboard.utils.registry import (
+    load_configured_run,
+    load_runs_registry,
+    save_runs_registry,
+    delete_configured_run,
+)
+
 # Add BDH root to path for model imports
 BDH_ROOT = Path(__file__).parent.parent.parent  # dashboard/pages -> dashboard -> BDH root
 EXPERIMENTS_DIR = BDH_ROOT / "experiments"
@@ -632,32 +639,70 @@ layout = html.Div([
 )
 def update_header(search):
     """Update experiment header"""
-    if not search or '?path=' not in search:
+    if not search:
+        return dbc.Alert("No experiment selected", color="warning")
+
+    # Check if this is a configured run (from registry)
+    if '?run_id=' in search:
+        run_id = search.split('?run_id=')[1].split('&')[0]
+        run = load_configured_run(run_id)
+        if not run:
+            return dbc.Alert("Configured run not found", color="danger")
+
+        config = run.get('config', {})
+        model = config.get('model', {})
+        model_info = f"{model.get('n_layer', '?')} iterations × {model.get('n_embd', '?')}D × {model.get('n_head', '?')} heads"
+
+        return html.Div([
+            html.H2([
+                html.I(className="bi bi-gear me-3"),
+                run.get('name', 'Unknown')
+            ]),
+            html.P([
+                dbc.Badge("Ready to Launch", color="warning", className="me-2"),
+                html.Span(model_info, className="badge bg-primary me-2"),
+                html.Span(f"Device: {config.get('device', 'Unknown')}", className="badge bg-info me-2"),
+            ]),
+            html.Div([
+                dbc.Button([
+                    html.I(className="bi bi-arrow-left me-2"),
+                    "Back to Gallery"
+                ], href="/monitoring", color="light", size="sm", outline=True, className="me-2"),
+            ])
+        ])
+
+    # Existing experiment (from folder)
+    if '?path=' not in search:
         return dbc.Alert("No experiment selected", color="warning")
 
     exp_path = search.split('?path=')[1]
     exp_name = Path(exp_path).name
 
-    # Get latest run
+    # Get latest run (may be None if no runs yet)
     runs_dir = Path(exp_path) / "runs"
-    if not runs_dir.exists():
-        return dbc.Alert("No runs found", color="warning")
-
-    runs = sorted([r for r in runs_dir.iterdir() if r.is_dir()], key=lambda r: r.stat().st_mtime, reverse=True)
-    if not runs:
-        return dbc.Alert("No runs found", color="warning")
-
-    latest_run = runs[0]
-    config = load_config(latest_run)
+    runs = []
+    latest_run = None
+    config = {}
+    if runs_dir.exists():
+        runs = sorted([r for r in runs_dir.iterdir() if r.is_dir()], key=lambda r: r.stat().st_mtime, reverse=True)
+        if runs:
+            latest_run = runs[0]
+            config = load_config(latest_run)
 
     # Model info
-    model_info = "Unknown"
+    model_info = "No configuration yet"
     if 'model' in config:
         m = config['model']
         n_layer = m.get('n_layer', '?')
         n_embd = m.get('n_embd', '?')
         n_head = m.get('n_head', '?')
         model_info = f"{n_layer} iterations × {n_embd}D × {n_head} heads"
+
+    # Build run info badge
+    if latest_run:
+        run_badge = html.Span(f"Run: {latest_run.name}", className="badge bg-secondary me-2")
+    else:
+        run_badge = html.Span("No runs yet", className="badge bg-warning me-2")
 
     return html.Div([
         html.H2([
@@ -666,17 +711,17 @@ def update_header(search):
         ]),
         html.P([
             html.Span(model_info, className="badge bg-primary me-2"),
-            html.Span(f"Run: {latest_run.name}", className="badge bg-secondary me-2"),
+            run_badge,
         ]),
         html.Div([
             dbc.Button([
                 html.I(className="bi bi-arrow-left me-2"),
                 "Back to Gallery"
-            ], href="/", color="light", size="sm", outline=True, className="me-2"),
+            ], href="/monitoring", color="light", size="sm", outline=True, className="me-2"),
             dbc.Button([
                 html.I(className="bi bi-file-earmark-pdf me-2"),
                 "Generate Report"
-            ], id="generate-report-btn", color="success", size="sm", outline=True),
+            ], id="generate-report-btn", color="success", size="sm", outline=True, disabled=not latest_run),
             dcc.Download(id="download-report")
         ])
     ])
@@ -718,23 +763,135 @@ def update_tab(active_tab, n, search):
         from dash import no_update
         return no_update
 
-    if not search or '?path=' not in search:
+    if not search:
+        return dbc.Alert("No experiment selected", color="warning")
+
+    # Check if this is a configured run (from registry)
+    if '?run_id=' in search:
+        run_id = search.split('?run_id=')[1].split('&')[0]
+        run = load_configured_run(run_id)
+        if not run:
+            return dbc.Alert("Configured run not found", color="danger")
+
+        config = run.get('config', {})
+
+        # For configured runs, always show the config view
+        return html.Div([
+            dbc.Alert([
+                html.I(className="bi bi-info-circle me-2"),
+                "This training run is configured but not yet launched. Review the configuration below and click Launch to start training."
+            ], color="info", className="mb-4"),
+
+            # Config display
+            dbc.Row([
+                dbc.Col([
+                    dbc.Card([
+                        dbc.CardHeader([html.I(className="bi bi-tag me-2"), "Experiment"]),
+                        dbc.CardBody([
+                            html.P([html.Strong("Name: "), config.get('experiment', {}).get('name', 'N/A')]),
+                            html.P([html.Strong("Version: "), config.get('experiment', {}).get('version', 'N/A')]),
+                            html.P([html.Strong("Hypothesis: "), config.get('experiment', {}).get('hypothesis', 'N/A')]),
+                        ])
+                    ], className="mb-3"),
+
+                    dbc.Card([
+                        dbc.CardHeader([html.I(className="bi bi-diagram-3 me-2"), "Model"]),
+                        dbc.CardBody([
+                            html.P([html.Strong("n_layer: "), str(config.get('model', {}).get('n_layer', 'N/A'))]),
+                            html.P([html.Strong("n_embd: "), str(config.get('model', {}).get('n_embd', 'N/A'))]),
+                            html.P([html.Strong("n_head: "), str(config.get('model', {}).get('n_head', 'N/A'))]),
+                            html.P([html.Strong("mlp_mult: "), str(config.get('model', {}).get('mlp_internal_dim_multiplier', 'N/A'))]),
+                            html.P([html.Strong("vocab_size: "), str(config.get('model', {}).get('vocab_size', 'N/A'))]),
+                            html.P([html.Strong("dropout: "), str(config.get('model', {}).get('dropout', 'N/A'))]),
+                        ])
+                    ], className="mb-3"),
+                ], md=4),
+
+                dbc.Col([
+                    dbc.Card([
+                        dbc.CardHeader([html.I(className="bi bi-sliders me-2"), "Training"]),
+                        dbc.CardBody([
+                            html.P([html.Strong("block_size: "), str(config.get('training', {}).get('block_size', 'N/A'))]),
+                            html.P([html.Strong("batch_size: "), str(config.get('training', {}).get('batch_size', 'N/A'))]),
+                            html.P([html.Strong("max_iters: "), str(config.get('training', {}).get('max_iters', 'N/A'))]),
+                            html.P([html.Strong("learning_rate: "), str(config.get('training', {}).get('learning_rate', 'N/A'))]),
+                            html.P([html.Strong("weight_decay: "), str(config.get('training', {}).get('weight_decay', 'N/A'))]),
+                        ])
+                    ], className="mb-3"),
+
+                    dbc.Card([
+                        dbc.CardHeader([html.I(className="bi bi-journal-text me-2"), "Logging"]),
+                        dbc.CardBody([
+                            html.P([html.Strong("log_interval: "), str(config.get('logging', {}).get('log_interval', 'N/A'))]),
+                            html.P([html.Strong("eval_interval: "), str(config.get('logging', {}).get('eval_interval', 'N/A'))]),
+                            html.P([html.Strong("checkpoint_interval: "), str(config.get('logging', {}).get('checkpoint_interval', 'N/A'))]),
+                        ])
+                    ], className="mb-3"),
+                ], md=4),
+
+                dbc.Col([
+                    dbc.Card([
+                        dbc.CardHeader([html.I(className="bi bi-database me-2"), "Data"]),
+                        dbc.CardBody([
+                            html.P([html.Strong("Dataset: "), config.get('data', {}).get('dataset_name', 'N/A')]),
+                            html.P([html.Strong("Train Split: "), str(config.get('data', {}).get('train_split', 'N/A'))]),
+                            html.P([html.Strong("Path: ")]),
+                            html.Code(config.get('data', {}).get('dataset_path', 'N/A'), className="small"),
+                        ])
+                    ], className="mb-3"),
+
+                    dbc.Card([
+                        dbc.CardHeader([html.I(className="bi bi-gpu-card me-2"), "Device & Tokenizer"]),
+                        dbc.CardBody([
+                            html.P([html.Strong("Device: "), str(config.get('device', 'N/A'))]),
+                            html.P([html.Strong("Tokenizer: "), config.get('tokenizer', {}).get('method', 'N/A').upper()]),
+                            html.P([html.Strong("Vocab Size: "), str(config.get('tokenizer', {}).get('vocab_size', 'N/A'))]),
+                        ])
+                    ], className="mb-3"),
+                ], md=4),
+            ]),
+
+            # Launch and Delete buttons
+            html.Hr(),
+            dbc.Row([
+                dbc.Col([
+                    dbc.Button([
+                        html.I(className="bi bi-play-fill me-2"),
+                        "Launch Training"
+                    ], id="launch-training-btn", color="success", size="lg", className="me-3"),
+                    dbc.Button([
+                        html.I(className="bi bi-trash me-2"),
+                        "Delete Configuration"
+                    ], id="delete-config-btn", color="outline-danger", size="lg"),
+                ], className="text-center"),
+            ]),
+
+            # Output area for launch/delete actions
+            html.Div(id="config-action-output", className="mt-4"),
+
+            # Store the run_id for callbacks
+            dcc.Store(id="current-run-id", data=run_id),
+        ])
+
+    # Existing experiment path handling
+    if '?path=' not in search:
         return dbc.Alert("No experiment selected", color="warning")
 
     exp_path = search.split('?path=')[1]
 
-    # Get latest run
+    # Get latest run (may be None if no runs yet)
     runs_dir = Path(exp_path) / "runs"
-    if not runs_dir.exists():
-        return dbc.Alert("No runs found", color="warning")
-
-    runs = sorted([r for r in runs_dir.iterdir() if r.is_dir()], key=lambda r: r.stat().st_mtime, reverse=True)
-    if not runs:
-        return dbc.Alert("No runs found", color="warning")
-
-    latest_run = runs[0]
+    runs = []
+    latest_run = None
+    if runs_dir.exists():
+        runs = sorted([r for r in runs_dir.iterdir() if r.is_dir()], key=lambda r: r.stat().st_mtime, reverse=True)
+        if runs:
+            latest_run = runs[0]
 
     if active_tab == "metrics":
+        if not latest_run:
+            return dbc.Alert("No training runs yet. Launch training from the Config tab.", color="info")
+
         metrics = load_metrics(latest_run)
 
         if not metrics:
@@ -938,6 +1095,27 @@ def update_tab(active_tab, n, search):
         ])
 
     elif active_tab == "config":
+        if not latest_run:
+            return html.Div([
+                dbc.Alert([
+                    html.I(className="bi bi-info-circle me-2"),
+                    "No training runs yet for this experiment."
+                ], color="info", className="mb-3"),
+                dbc.Card([
+                    dbc.CardHeader([
+                        html.I(className="bi bi-play-circle me-2"),
+                        "Launch Training"
+                    ]),
+                    dbc.CardBody([
+                        html.P("To start training, go to the Create Training page and configure a new run for this experiment."),
+                        dbc.Button([
+                            html.I(className="bi bi-plus-circle me-2"),
+                            "Create Training Run"
+                        ], href="/create", color="primary"),
+                    ])
+                ])
+            ])
+
         config = load_config(latest_run)
 
         # Get GPU allocation info (optional - src/utils not in git repo)
@@ -1504,3 +1682,128 @@ def generate_and_download_report(n_clicks, search):
         import traceback
         traceback.print_exc()
         return None
+
+
+@callback(
+    Output('config-action-output', 'children'),
+    Input('delete-config-btn', 'n_clicks'),
+    State('current-run-id', 'data'),
+    prevent_initial_call=True
+)
+def handle_delete_config(n_clicks, run_id):
+    """Handle delete configuration button click"""
+    if not n_clicks or not run_id:
+        from dash import no_update
+        return no_update
+
+    if delete_configured_run(run_id):
+        return dbc.Alert([
+            html.I(className="bi bi-check-circle me-2"),
+            "Configuration deleted successfully. ",
+            html.A("Return to Monitoring", href="/monitoring", className="alert-link"),
+        ], color="success")
+    else:
+        return dbc.Alert([
+            html.I(className="bi bi-x-circle me-2"),
+            "Failed to delete configuration."
+        ], color="danger")
+
+
+@callback(
+    Output('config-action-output', 'children', allow_duplicate=True),
+    Input('launch-training-btn', 'n_clicks'),
+    State('current-run-id', 'data'),
+    prevent_initial_call=True
+)
+def handle_launch_training(n_clicks, run_id):
+    """Handle launch training button click - launches training in background"""
+    import subprocess
+    from datetime import datetime
+
+    if not n_clicks or not run_id:
+        from dash import no_update
+        return no_update
+
+    run = load_configured_run(run_id)
+    if not run:
+        return dbc.Alert("Configuration not found", color="danger")
+
+    config = run.get('config', {})
+    exp_name = config.get('experiment', {}).get('name', 'unknown')
+
+    try:
+        # 1. Create the experiment folder structure
+        timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
+        exp_dir = EXPERIMENTS_DIR / exp_name
+        run_dir = exp_dir / "runs" / timestamp
+
+        run_dir.mkdir(parents=True, exist_ok=True)
+
+        # 2. Write config.json to the run folder
+        config_file = run_dir / "config.json"
+        with open(config_file, 'w') as f:
+            json.dump(config, f, indent=2)
+
+        # 3. Create a simple README for the experiment if it doesn't exist
+        readme_file = exp_dir / "README.md"
+        if not readme_file.exists():
+            readme_content = f"""# {exp_name}
+
+**Hypothesis:** {config.get('experiment', {}).get('hypothesis', 'N/A')}
+
+**Created:** {datetime.now().strftime("%Y-%m-%d %H:%M:%S")}
+
+## Configuration
+
+- **Model:** {config.get('model', {}).get('n_layer', '?')} layers × {config.get('model', {}).get('n_embd', '?')}D
+- **Dataset:** {config.get('data', {}).get('dataset_name', 'Unknown')}
+- **Max Iterations:** {config.get('training', {}).get('max_iters', '?')}
+"""
+            with open(readme_file, 'w') as f:
+                f.write(readme_content)
+
+        # 4. Launch training in background
+        train_script = BDH_ROOT / "infrastructure" / "train_from_config.py"
+        log_file = run_dir / "training.log"
+        device = config.get('device', 'cuda:0')
+
+        # Launch training in background without shell=True
+        with open(log_file, 'w') as log:
+            subprocess.Popen(
+                [sys.executable, str(train_script), '--run-dir', str(run_dir), '--device', device],
+                stdout=log,
+                stderr=subprocess.STDOUT,
+                cwd=str(BDH_ROOT),
+                start_new_session=True  # Detach from parent process group
+            )
+
+        # 5. Update the run status in registry
+        runs = load_runs_registry()
+        for r in runs:
+            if r.get('id') == run_id:
+                r['status'] = 'launched'
+                r['run_path'] = str(run_dir)
+                r['launched_at'] = datetime.now().isoformat()
+                break
+        save_runs_registry(runs)
+
+        return dbc.Alert([
+            html.I(className="bi bi-check-circle me-2"),
+            f"Training launched successfully! ",
+            html.Br(),
+            html.Small([
+                f"Experiment: {exp_name} | Run: {timestamp} | Device: {device}",
+                html.Br(),
+                f"Log file: {log_file}",
+            ], className="text-muted"),
+            html.Br(),
+            html.A("Go to Monitoring", href="/monitoring", className="alert-link mt-2"),
+        ], color="success")
+
+    except Exception as e:
+        import traceback
+        return dbc.Alert([
+            html.I(className="bi bi-x-circle me-2"),
+            f"Failed to launch training: {str(e)}",
+            html.Pre(traceback.format_exc(), className="small mt-2")
+        ], color="danger")

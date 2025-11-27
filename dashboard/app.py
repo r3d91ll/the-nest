@@ -66,11 +66,11 @@ navbar = dbc.Navbar(
                         dbc.DropdownMenuItem([
                             html.I(className="bi bi-database me-2"),
                             "Datasets"
-                        ], href="/datasets", disabled=True),
+                        ], href="/datasets"),
                         dbc.DropdownMenuItem([
                             html.I(className="bi bi-play-circle me-2"),
                             "Create Training"
-                        ], href="/create", disabled=True),
+                        ], href="/create"),
                         dbc.DropdownMenuItem(divider=True),
                         dbc.DropdownMenuItem([
                             html.I(className="bi bi-gear me-2"),
