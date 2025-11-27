@@ -16,6 +16,7 @@ from dashboard.utils.registry import (
     load_runs_registry,
     save_runs_registry,
 )
+from dashboard.config_loader import get_dashboard_config
 
 dash.register_page(__name__, path='/create', name='Create Training', order=4)
 
@@ -26,6 +27,24 @@ def get_dataset_options():
     return [
         {"label": f"{d['name']} ({d['tokenization']}, {d['size_mb']:.1f}MB)", "value": d['id']}
         for d in datasets
+    ]
+
+
+def get_training_gpu_options():
+    """Get dropdown options for GPUs available for training (respects role assignments)."""
+    config = get_dashboard_config()
+    available_gpus = config.get_available_training_gpus()
+
+    if not available_gpus:
+        # Fallback if no GPUs configured or all are busy/inference
+        return [{"label": "No training GPUs available", "value": "", "disabled": True}]
+
+    return [
+        {
+            "label": f"{gpu.device_id} - {gpu.name} ({gpu.memory_gb:.0f}GB)",
+            "value": gpu.device_id
+        }
+        for gpu in available_gpus
     ]
 
 layout = dbc.Container([
@@ -200,16 +219,16 @@ layout = dbc.Container([
             html.H5([html.I(className="bi bi-gpu-card me-2"), "Device"], className="text-primary mb-3"),
             dbc.Row([
                 dbc.Col([
-                    dbc.Label("GPU", className="fw-bold"),
+                    dbc.Label("Training GPU", className="fw-bold"),
                     dcc.Dropdown(
                         id="device-gpu",
-                        options=[
-                            {"label": "cuda:0", "value": "cuda:0"},
-                            {"label": "cuda:1", "value": "cuda:1"},
-                            {"label": "cuda:2", "value": "cuda:2"},
-                            {"label": "cpu", "value": "cpu"},
-                        ],
-                        value="cuda:0",
+                        options=get_training_gpu_options(),
+                        placeholder="Select a training GPU...",
+                    ),
+                    html.Small(
+                        "Only GPUs with role=training and assignment=open are shown. "
+                        "Configure GPU roles in the Config page.",
+                        className="text-muted"
                     ),
                 ], md=3),
             ], className="mb-4"),
