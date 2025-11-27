@@ -29,6 +29,9 @@ REGISTRY_FILE = TRAINING_DATASETS_DIR / "training_registry.json"
 # ============================================================================
 
 SOURCE_DATASETS = {
+    # ============================================================================
+    # Text / Language
+    # ============================================================================
     'shakespeare': {
         'name': 'Tiny Shakespeare',
         'description': 'Complete works of Shakespeare (~1.1MB). Classic character-level language modeling dataset.',
@@ -39,6 +42,64 @@ SOURCE_DATASETS = {
         'check_file': 'training-datasets/shakespeare/input.txt',
         'data_file': 'training-datasets/shakespeare/input.txt',
     },
+    'tinystories': {
+        'name': 'TinyStories',
+        'description': 'Synthetic short stories by GPT-3.5/4. Excellent for training small language models.',
+        'category': 'text',
+        'size_estimate': '400 MB',
+        'samples': '~2.1M stories',
+        'script': 'infrastructure/data_prep/prepare_tinystories.py',
+        'check_file': 'training-datasets/tinystories/train.txt',
+        'data_file': 'training-datasets/tinystories/train.txt',
+    },
+    'wikitext103': {
+        'name': 'WikiText-103',
+        'description': 'High-quality Wikipedia articles. Standard language modeling benchmark.',
+        'category': 'text',
+        'size_estimate': '500 MB',
+        'samples': '~100M tokens',
+        'script': 'infrastructure/data_prep/prepare_wikitext103.py',
+        'check_file': 'training-datasets/wikitext-103/train.txt',
+        'data_file': 'training-datasets/wikitext-103/train.txt',
+    },
+    'openwebtext': {
+        'name': 'OpenWebText',
+        'description': 'Open recreation of GPT-2 WebText. Web pages from Reddit links. Use --subset for smaller download.',
+        'category': 'text',
+        'size_estimate': '38 GB (full)',
+        'samples': '~8M documents',
+        'script': 'infrastructure/data_prep/prepare_openwebtext.py',
+        'check_file': 'training-datasets/openwebtext/train.txt',
+        'data_file': 'training-datasets/openwebtext/train.txt',
+    },
+
+    # ============================================================================
+    # Code
+    # ============================================================================
+    'codeparrot': {
+        'name': 'CodeParrot Python',
+        'description': 'Clean Python code from GitHub. Good for code understanding.',
+        'category': 'code',
+        'size_estimate': '~500 MB (100K files)',
+        'samples': '100,000 Python files',
+        'script': 'infrastructure/data_prep/prepare_codeparrot.py',
+        'check_file': 'training-datasets/codeparrot/train.txt',
+        'data_file': 'training-datasets/codeparrot/train.txt',
+    },
+    'thestack': {
+        'name': 'The Stack (Python)',
+        'description': 'BigCode multilingual code dataset. Requires HuggingFace auth.',
+        'category': 'code',
+        'size_estimate': '~500 MB (50K files)',
+        'samples': '50,000 Python files',
+        'script': 'infrastructure/data_prep/prepare_thestack.py',
+        'check_file': 'training-datasets/the-stack/python.txt',
+        'data_file': 'training-datasets/the-stack/python.txt',
+    },
+
+    # ============================================================================
+    # Math / Reasoning
+    # ============================================================================
     'gsm8k': {
         'name': 'GSM8K',
         'description': 'Grade School Math 8K - 8,500 math word problems with chain-of-thought solutions.',
@@ -48,6 +109,16 @@ SOURCE_DATASETS = {
         'script': 'infrastructure/data_prep/prepare_gsm8k_dataset.py',
         'check_file': 'training-datasets/gsm8k/train.txt',
         'data_file': 'training-datasets/gsm8k/train.txt',
+    },
+    'math_competition': {
+        'name': 'MATH Competition',
+        'description': 'Competition mathematics - 12,500 challenging problems across 7 subjects.',
+        'category': 'math',
+        'size_estimate': '20 MB',
+        'samples': '12,500 problems',
+        'script': 'infrastructure/data_prep/prepare_math.py',
+        'check_file': 'training-datasets/math/train.txt',
+        'data_file': 'training-datasets/math/train.txt',
     },
     'arithmetic_simple': {
         'name': 'Simple Arithmetic',
@@ -68,6 +139,40 @@ SOURCE_DATASETS = {
         'script': 'infrastructure/data_prep/generate_math_undergrad.py',
         'check_file': 'training-datasets/math-primitives/undergrad/problems.txt',
         'data_file': 'training-datasets/math-primitives/undergrad/problems.txt',
+    },
+    'hellaswag': {
+        'name': 'HellaSwag',
+        'description': 'Commonsense reasoning - sentence completion with plausible alternatives.',
+        'category': 'reasoning',
+        'size_estimate': '50 MB',
+        'samples': '~40K examples',
+        'script': 'infrastructure/data_prep/prepare_hellaswag.py',
+        'check_file': 'training-datasets/hellaswag/train.txt',
+        'data_file': 'training-datasets/hellaswag/train.txt',
+    },
+
+    # ============================================================================
+    # Instruction / Dialogue
+    # ============================================================================
+    'alpaca': {
+        'name': 'Alpaca',
+        'description': '52K instruction-following examples. Good for instruction tuning.',
+        'category': 'instruction',
+        'size_estimate': '25 MB',
+        'samples': '52,000 instructions',
+        'script': 'infrastructure/data_prep/prepare_alpaca.py',
+        'check_file': 'training-datasets/alpaca/train.txt',
+        'data_file': 'training-datasets/alpaca/train.txt',
+    },
+    'oasst': {
+        'name': 'Open Assistant (OASST)',
+        'description': 'Human-generated assistant conversations. Multi-turn dialogues with quality ratings.',
+        'category': 'instruction',
+        'size_estimate': '100 MB',
+        'samples': '~160K messages',
+        'script': 'infrastructure/data_prep/prepare_oasst.py',
+        'check_file': 'training-datasets/oasst/train.txt',
+        'data_file': 'training-datasets/oasst/train.txt',
     },
 }
 
