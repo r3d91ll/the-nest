@@ -58,7 +58,7 @@ git clone https://github.com/r3d91ll/the-nest.git
 cd the-nest
 python -m venv venv
 source venv/bin/activate
-pip install torch numpy matplotlib dash dash-bootstrap-components plotly psutil requests
+pip install torch numpy matplotlib dash dash-bootstrap-components plotly psutil requests pyyaml
 ```
 
 ### Step 2: Download Dataset

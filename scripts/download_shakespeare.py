@@ -59,9 +59,9 @@ def main():
         print(f"  File: {output_file}")
         print(f"  Size: {size_kb:.1f} KB ({len(text):,} characters)")
         print(f"  Preview: {text[:100]}...")
-        print(f"\nYou can now run the reference experiments:")
-        print(f"  python experiments/bdh_classic_10m/code/train.py")
-        print(f"  python experiments/bdh_tokenized_10m/code/train.py")
+        print("\nYou can now run the reference experiments:")
+        print("  python experiments/bdh_classic_10m/code/train.py")
+        print("  python experiments/bdh_tokenized_10m/code/train.py")
     else:
         print("Error: Download failed - file not created")
         sys.exit(1)

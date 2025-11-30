@@ -36,11 +36,12 @@ def format_example(example):
     lines.append(f"Context: {example['ctx']}")
     lines.append("")
     lines.append("Options:")
+    label = int(example['label'])
     for i, ending in enumerate(example['endings']):
-        marker = "✓" if i == example['label'] else " "
+        marker = "✓" if i == label else " "
         lines.append(f"  {marker} {chr(65+i)}. {ending}")
     lines.append("")
-    lines.append(f"Correct: {chr(65 + example['label'])}")
+    lines.append(f"Correct: {chr(65 + label)}")
     lines.append("")
     return '\n'.join(lines)
 
@@ -77,7 +78,7 @@ def main():
         for ex in dataset[split_name]:
             examples.append(format_example(ex))
 
-        content = '\n' + '=' * 60 + '\n\n'.join(examples)
+        content = ('\n' + '=' * 60 + '\n\n').join(examples)
 
         with open(output_file, 'w', encoding='utf-8') as f:
             f.write(content)

@@ -38,7 +38,10 @@ with torch.no_grad():
 print("\nTesting generation...")
 prompt = torch.tensor([[ord('H'), ord('i')]], dtype=torch.long, device=device)
 generated = model.generate(prompt, max_new_tokens=20, top_k=5)
+assert generated.shape[0] == 1, f"Expected batch size 1, got {generated.shape[0]}"
+assert generated.shape[1] == 22, f"Expected sequence length 22 (2 prompt + 20 generated), got {generated.shape[1]}"
 generated_text = bytes(generated[0].cpu().numpy()).decode(errors='replace')
+assert len(generated_text) > 0, "Generated text should not be empty"
 print(f"Generated: {generated_text}")
 
 print("\n✓ BDH architecture validated!")

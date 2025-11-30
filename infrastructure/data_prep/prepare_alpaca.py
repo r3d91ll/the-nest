@@ -71,7 +71,7 @@ def main():
     for ex in dataset['train']:
         examples.append(format_example(ex))
 
-    content = '\n' + '=' * 60 + '\n\n'.join(examples)
+    content = ('\n' + '=' * 60 + '\n\n').join(examples)
 
     with open(TRAIN_FILE, 'w', encoding='utf-8') as f:
         f.write(content)

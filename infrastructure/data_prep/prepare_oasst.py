@@ -32,9 +32,6 @@ VAL_FILE = DATASETS_DIR / "validation.txt"
 
 def build_conversation_trees(dataset):
     """Build conversation trees from flat message list"""
-    # Index messages by ID
-    messages_by_id = {msg['message_id']: msg for msg in dataset}
-
     # Group by conversation tree
     trees = defaultdict(list)
     for msg in dataset:
@@ -93,13 +90,13 @@ def main():
 
         # Format conversations
         conversations = []
-        for tree_id, messages in trees.items():
+        for _, messages in trees.items():
             # Sort messages within tree (by parent relationship ideally)
             sorted_msgs = sorted(messages, key=lambda x: x.get('created_date', ''))
             conv_text = format_conversation(sorted_msgs)
             conversations.append(conv_text)
 
-        content = '\n' + '=' * 60 + '\n\n'.join(conversations)
+        content = ('\n' + '=' * 60 + '\n\n').join(conversations)
 
         with open(output_file, 'w', encoding='utf-8') as f:
             f.write(content)

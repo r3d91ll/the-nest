@@ -77,7 +77,7 @@ def main():
             prob_type = example['type']
             type_counts[prob_type] = type_counts.get(prob_type, 0) + 1
 
-        content = '\n' + '=' * 80 + '\n\n'.join(problems)
+        content = ('\n' + '=' * 80 + '\n\n').join(problems)
 
         with open(output_file, 'w', encoding='utf-8') as f:
             f.write(content)
