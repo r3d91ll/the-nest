@@ -186,7 +186,12 @@ def load_model(experiment_name, run_name, checkpoint_name, tokenizer_override=No
 
         # Create and load model
         model = BDH(bdh_config).to(device)
-        model.load_state_dict(checkpoint['model_state_dict'])
+
+        # Load state dict, handling torch.compile prefix if present
+        state_dict = checkpoint['model_state_dict']
+        if any(k.startswith('_orig_mod.') for k in state_dict.keys()):
+            state_dict = {k.replace('_orig_mod.', ''): v for k, v in state_dict.items()}
+        model.load_state_dict(state_dict)
         model.eval()
 
         # Load tokenizer - check override first, then config, then default to byte-level

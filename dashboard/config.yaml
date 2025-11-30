@@ -5,13 +5,13 @@ gpu_roles:
     experiment_id: null
     notes: ''
   cuda:0:
-    role: do_not_use
+    role: inference
     assignment: null
     experiment_id: null
     notes: ''
   cuda:1:
-    role: do_not_use
-    assignment: null
+    role: training
+    assignment: open
     experiment_id: null
     notes: ''
 tokenizers:

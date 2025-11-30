@@ -1,14 +1,16 @@
 # Quick BDH validation test
 import os
+import sys
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import torch
-import bdh
+from models.bdh import BDH, BDHConfig
 import numpy as np
 
 device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
 print(f"Using device: {device}")
 
 # Small config for fast testing
-config = bdh.BDHConfig(
+config = BDHConfig(
     n_layer=2,
     n_embd=128,
     n_head=2,
@@ -17,7 +19,7 @@ config = bdh.BDHConfig(
 )
 
 # Create model
-model = bdh.BDH(config).to(device)
+model = BDH(config).to(device)
 print(f"Model parameters: {sum(p.numel() for p in model.parameters()):,}")
 
 # Test forward pass
