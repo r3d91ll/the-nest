@@ -114,8 +114,37 @@ def get_checkpoints(experiment_name, run_name):
     return checkpoints
 
 
+def detect_model_type(experiment_name, run_name):
+    """Detect whether this is a BDH or Atlas model based on config"""
+    # Check experiment-level config.yaml first
+    exp_config_file = EXPERIMENTS_DIR / experiment_name / "config.yaml"
+    if exp_config_file.exists():
+        try:
+            import yaml
+            with open(exp_config_file) as f:
+                exp_config = yaml.safe_load(f)
+                model_type = exp_config.get('model_type', 'bdh')
+                return model_type.lower()
+        except:
+            pass
+
+    # Check run-level config.json
+    run_config_file = EXPERIMENTS_DIR / experiment_name / "runs" / run_name / "config.json"
+    if run_config_file.exists():
+        try:
+            with open(run_config_file) as f:
+                run_config = json.load(f)
+                model_type = run_config.get('model_type', 'bdh')
+                return model_type.lower()
+        except:
+            pass
+
+    # Default to BDH for backwards compatibility
+    return 'bdh'
+
+
 def load_model(experiment_name, run_name, checkpoint_name, tokenizer_override=None):
-    """Load a checkpoint into memory"""
+    """Load a checkpoint into memory (supports both BDH and Atlas models)"""
     global _model_cache
 
     if not all([experiment_name, run_name, checkpoint_name]):
@@ -139,19 +168,18 @@ def load_model(experiment_name, run_name, checkpoint_name, tokenizer_override=No
     if _model_cache['checkpoint_path'] == str(checkpoint_path) and _model_cache['model'] is not None:
         return _model_cache, "Model already loaded (cached)"
 
-    try:
-        # Import BDH model
-        from models.bdh import BDH, BDHConfig
+    # Detect model type
+    model_type = detect_model_type(experiment_name, run_name)
 
+    try:
         # Get inference GPU from config
         config = get_dashboard_config()
         inference_gpu = config.get_inference_gpu()
 
         if inference_gpu is not None:
             device = inference_gpu.device_id
+            print(f"[DEBUG] Using configured inference GPU: {device}")
         elif torch.cuda.is_available():
-            # Fallback: use last GPU if no inference GPU configured
-            # This is a reasonable default - use smallest/last GPU
             num_gpus = torch.cuda.device_count()
             device = f'cuda:{num_gpus - 1}' if num_gpus > 0 else 'cpu'
             print(f"Warning: No inference GPU configured. Using fallback: {device}")
@@ -161,98 +189,190 @@ def load_model(experiment_name, run_name, checkpoint_name, tokenizer_override=No
         # Load checkpoint
         checkpoint = torch.load(checkpoint_path, map_location=device, weights_only=False)
 
-        # Get config from checkpoint or config.json
+        # Get config from checkpoint or config files
         config_file = EXPERIMENTS_DIR / experiment_name / "runs" / run_name / "config.json"
+        exp_config_file = EXPERIMENTS_DIR / experiment_name / "config.yaml"
+
+        run_config = {}
+        model_config = {}
+
         if config_file.exists():
             with open(config_file) as f:
                 run_config = json.load(f)
                 model_config = run_config.get('model', {})
-        else:
-            # Try to infer from checkpoint
+
+        if not model_config and exp_config_file.exists():
+            try:
+                import yaml
+                with open(exp_config_file) as f:
+                    exp_config = yaml.safe_load(f)
+                    model_config = exp_config.get('model', {})
+                    run_config = exp_config
+            except:
+                pass
+
+        if not model_config:
             model_config = checkpoint.get('config', {}).get('model', {})
 
-        # Create model config
-        bdh_config = BDHConfig(
-            n_embd=model_config.get('n_embd', 256),
-            n_layer=model_config.get('n_layer', 6),
-            n_head=model_config.get('n_head', 4),
-            vocab_size=model_config.get('vocab_size', 256),
-            dropout=0.0,  # No dropout for inference
-            mlp_internal_dim_multiplier=model_config.get('mlp_internal_dim_multiplier', 128)
-        )
+        # Load based on model type
+        if model_type == 'atlas':
+            model, model_cfg, vocab_size, block_size = _load_atlas_model(
+                checkpoint, model_config, run_config, device
+            )
+        else:
+            model, model_cfg, vocab_size, block_size = _load_bdh_model(
+                checkpoint, model_config, run_config, device
+            )
 
-        # Store block_size separately (training param, not model param)
-        block_size = run_config.get('block_size', 1024) if config_file.exists() else 1024
-
-        # Create and load model
-        model = BDH(bdh_config).to(device)
-
-        # Load state dict, handling torch.compile prefix if present
-        state_dict = checkpoint['model_state_dict']
-        if any(k.startswith('_orig_mod.') for k in state_dict.keys()):
-            state_dict = {k.replace('_orig_mod.', ''): v for k, v in state_dict.items()}
-        model.load_state_dict(state_dict)
         model.eval()
 
-        # Load tokenizer - check override first, then config, then default to byte-level
+        # Load tokenizer
         tokenizer = None
-        vocab_size = bdh_config.vocab_size
+        tokenizer_path = None
 
-        # Determine tokenizer path: override > config > None (byte-level)
         if tokenizer_override and tokenizer_override != 'auto':
-            # User selected a specific tokenizer
             dashboard_config = get_dashboard_config()
             tokenizer_info = dashboard_config.get_tokenizers().get(tokenizer_override, {})
-            tokenizer_path = tokenizer_info.get('path')  # None for byte-level
+            tokenizer_path = tokenizer_info.get('path')
         else:
-            # Use config's tokenizer_path (auto mode)
-            tokenizer_path = run_config.get('tokenizer_path') if config_file.exists() else None
+            tokenizer_path = run_config.get('tokenizer_path') or run_config.get('data', {}).get('tokenizer')
 
         if tokenizer_path is not None:
-            # Explicit tokenizer specified (optional - src/bdh_tokenizers not in git repo)
             try:
                 from src.bdh_tokenizers import BDHTokenizer
-
-                # Handle relative paths (relative to BDH root)
                 tok_path = Path(tokenizer_path)
                 if not tok_path.is_absolute():
                     tok_path = BDH_ROOT / tokenizer_path
-
                 tokenizer = BDHTokenizer(tok_path)
             except Exception as e:
                 print(f"Warning: Could not load tokenizer from {tokenizer_path}: {e}")
                 tokenizer = None
-        # If no tokenizer_path, use byte-level encoding
 
         # Cache the model
         _model_cache = {
             'model': model,
+            'model_type': model_type,
             'checkpoint_path': str(checkpoint_path),
-            'config': bdh_config,
+            'config': model_cfg,
             'block_size': block_size,
             'device': device,
-            'iteration': checkpoint.get('iteration', 'Unknown'),
+            'iteration': checkpoint.get('iteration', checkpoint.get('step', 'Unknown')),
             'experiment': experiment_name,
             'run': run_name,
             'tokenizer': tokenizer,
-            'tokenizer_path': tokenizer_path,  # None = byte-level
+            'tokenizer_path': tokenizer_path,
             'vocab_size': vocab_size
         }
 
-        return _model_cache, f"Model loaded successfully from {checkpoint_path.name}"
+        return _model_cache, f"{model_type.upper()} model loaded successfully from {checkpoint_path.name}"
 
     except Exception as e:
+        import traceback
+        traceback.print_exc()
         return None, f"Error loading model: {str(e)}"
 
 
+def _load_bdh_model(checkpoint, model_config, run_config, device):
+    """Load a BDH model from checkpoint"""
+    from models.bdh import BDH, BDHConfig
+
+    bdh_config = BDHConfig(
+        n_embd=model_config.get('n_embd', 256),
+        n_layer=model_config.get('n_layer', 6),
+        n_head=model_config.get('n_head', 4),
+        vocab_size=model_config.get('vocab_size', 256),
+        dropout=0.0,
+        mlp_internal_dim_multiplier=model_config.get('mlp_internal_dim_multiplier', 128)
+    )
+
+    block_size = run_config.get('block_size', 1024)
+    model = BDH(bdh_config).to(device)
+
+    state_dict = checkpoint['model_state_dict']
+    if any(k.startswith('_orig_mod.') for k in state_dict.keys()):
+        state_dict = {k.replace('_orig_mod.', ''): v for k, v in state_dict.items()}
+    model.load_state_dict(state_dict)
+
+    return model, bdh_config, bdh_config.vocab_size, block_size
+
+
+def _load_atlas_model(checkpoint, model_config, run_config, device):
+    """Load an Atlas model from checkpoint"""
+    # Add Todd_Atlas to path
+    atlas_path = Path("/home/todd/olympus/git-repos/Todd_Atlas")
+    if str(atlas_path) not in sys.path:
+        sys.path.insert(0, str(atlas_path))
+
+    from titans_atlas.models.atlas import Atlas
+    from titans_atlas.configs import AtlasConfig, AttentionConfig, MemoryConfig
+
+    # Get config sections
+    attn_config = run_config.get('attention', {})
+    mem_config = run_config.get('memory', {})
+
+    # Note: AtlasConfig uses 'memory' and 'attention', not 'memory_config'/'attention_config'
+    atlas_config = AtlasConfig(
+        d_model=model_config.get('d_model', 512),
+        num_layers=model_config.get('num_layers', 6),
+        vocab_size=model_config.get('vocab_size', 32000),
+        max_seq_len=model_config.get('max_seq_len', 1024),
+        ffn_hidden_dim=model_config.get('ffn_hidden_dim', 2048),
+        dropout=0.0,
+        context_window=model_config.get('context_window', 64),
+        polynomial_degree=model_config.get('polynomial_degree', 2),
+        memory=MemoryConfig(
+            d_key=mem_config.get('d_key', 64),
+            d_value=mem_config.get('d_value', 64),
+            num_memory_layers=mem_config.get('num_memory_layers', 2),
+        ),
+        attention=AttentionConfig(
+            num_heads=attn_config.get('num_heads', 8),
+            d_head=attn_config.get('d_head', 64),
+            window_size=attn_config.get('window_size', 512),
+            use_rotary_embeddings=attn_config.get('use_rotary_embeddings', True),
+        ),
+    )
+
+    block_size = run_config.get('training', {}).get('seq_length', 256)
+    model = Atlas(atlas_config).to(device)
+
+    state_dict = checkpoint['model_state_dict']
+    if any(k.startswith('_orig_mod.') for k in state_dict.keys()):
+        state_dict = {k.replace('_orig_mod.', ''): v for k, v in state_dict.items()}
+    model.load_state_dict(state_dict)
+
+    return model, atlas_config, atlas_config.vocab_size, block_size
+
+
+def _format_architecture_info(result):
+    """Format architecture info string based on model type"""
+    model_type = result.get('model_type', 'bdh')
+    config = result['config']
+
+    if model_type == 'atlas':
+        # Atlas config uses d_model, num_layers, attention.num_heads
+        d_model = getattr(config, 'd_model', 512)
+        num_layers = getattr(config, 'num_layers', 6)
+        # AtlasConfig uses 'attention' not 'attention_config'
+        num_heads = getattr(config.attention, 'num_heads', 8) if hasattr(config, 'attention') else 8
+        return f"Architecture: {num_layers} layers × {d_model}D × {num_heads} heads (Atlas)"
+    else:
+        # BDH config uses n_embd, n_layer, n_head
+        n_embd = getattr(config, 'n_embd', 256)
+        n_layer = getattr(config, 'n_layer', 6)
+        n_head = getattr(config, 'n_head', 4)
+        return f"Architecture: {n_layer} layers × {n_embd}D × {n_head} heads (BDH)"
+
+
 def generate_text(prompt, max_tokens=100, temperature=0.8):
-    """Generate text from prompt using cached model"""
+    """Generate text from prompt using cached model (supports BDH and Atlas)"""
     global _model_cache
 
     if _model_cache['model'] is None:
         return "", "No model loaded. Please load a checkpoint first."
 
     model = _model_cache['model']
+    model_type = _model_cache.get('model_type', 'bdh')
     device = _model_cache['device']
     block_size = _model_cache['block_size']
     tokenizer = _model_cache['tokenizer']
@@ -265,49 +385,19 @@ def generate_text(prompt, max_tokens=100, temperature=0.8):
         if tokenizer is not None:
             # BPE tokenizer
             token_ids = tokenizer.encode(prompt, add_special_tokens=False)
-            input_ids = token_ids.copy()  # Keep as Python list
             eos_token = 3  # <eos> token ID
         else:
             # Byte-level encoding
-            input_ids = [ord(c) for c in prompt]  # Keep as Python list
+            token_ids = [ord(c) for c in prompt]
             eos_token = ord('\n')
 
-        generated = []
         start_time = time.time()
 
-        with torch.no_grad():
-            for i in range(max_tokens):
-                # Create tensor fresh each iteration (only last block_size tokens)
-                context = input_ids[-block_size:] if len(input_ids) > block_size else input_ids
-                tokens = torch.tensor([context], dtype=torch.long, device=device)
-
-                # Get logits for next token
-                full_logits, _ = model(tokens)
-                # CRITICAL: Use .clone() to break reference to full tensor, then delete full tensor
-                last_logits = (full_logits[0, -1, :] / max(temperature, 0.01)).clone()
-                del full_logits  # Free the large tensor immediately
-
-                # Sample from distribution
-                probs = torch.softmax(last_logits, dim=-1)
-                next_token = torch.multinomial(probs, num_samples=1)
-
-                # Extract value immediately
-                token_value = next_token.item()
-
-                # Delete all GPU tensors
-                del tokens, last_logits, probs, next_token
-
-                # Append to Python lists (no GPU memory)
-                generated.append(token_value)
-                input_ids.append(token_value)
-
-                # Stop on EOS or double newline
-                if tokenizer is not None:
-                    if token_value == eos_token:
-                        break
-                else:
-                    if len(generated) >= 2 and generated[-1] == ord('\n') and generated[-2] == ord('\n'):
-                        break
+        # Use Atlas's built-in generate method for proper memory handling
+        if model_type == 'atlas':
+            generated, stats = _generate_atlas(model, token_ids, max_tokens, temperature, device, tokenizer, eos_token)
+        else:
+            generated, stats = _generate_bdh(model, token_ids, max_tokens, temperature, device, block_size, tokenizer, eos_token)
 
         elapsed = time.time() - start_time
         tokens_per_sec = len(generated) / elapsed if elapsed > 0 else 0
@@ -323,12 +413,104 @@ def generate_text(prompt, max_tokens=100, temperature=0.8):
         return generated_text, stats
 
     except Exception as e:
+        import traceback
+        traceback.print_exc()
         return "", f"Generation error: {str(e)}"
 
     finally:
         # Clear CUDA cache after generation
         if torch.cuda.is_available():
             torch.cuda.empty_cache()
+
+
+def _generate_atlas(model, token_ids, max_tokens, temperature, device, tokenizer, eos_token):
+    """Generate using Atlas model with proper memory state handling"""
+    import torch.nn.functional as F
+
+    input_ids = torch.tensor([token_ids], dtype=torch.long, device=device)
+    memory_states = None
+    generated = []
+
+    with torch.no_grad():
+        for _ in range(max_tokens):
+            # Pass full sequence with memory states
+            outputs = model(input_ids, memory_states=memory_states)
+            logits = outputs['logits'][:, -1, :].float() / max(temperature, 0.01)
+            memory_states = outputs.get('memory_states')
+
+            # Handle NaN/inf
+            if torch.isnan(logits).any() or torch.isinf(logits).any():
+                logits = torch.where(
+                    torch.isnan(logits) | torch.isinf(logits),
+                    torch.tensor(-1e9, device=logits.device),
+                    logits
+                )
+
+            # Top-k sampling for better quality (k=50)
+            top_k = 50
+            v, _ = torch.topk(logits, min(top_k, logits.size(-1)))
+            logits[logits < v[:, [-1]]] = float('-inf')
+
+            probs = F.softmax(logits, dim=-1)
+            next_token = torch.multinomial(probs, num_samples=1)
+
+            token_value = next_token.item()
+            generated.append(token_value)
+
+            # Append to input_ids for next iteration
+            input_ids = torch.cat([input_ids, next_token], dim=1)
+
+            # Stop on EOS
+            if tokenizer is not None and token_value == eos_token:
+                break
+            elif tokenizer is None and len(generated) >= 2 and generated[-1] == ord('\n') and generated[-2] == ord('\n'):
+                break
+
+    return generated, ""
+
+
+def _generate_bdh(model, token_ids, max_tokens, temperature, device, block_size, tokenizer, eos_token):
+    """Generate using BDH model"""
+    input_ids = token_ids.copy()
+    generated = []
+
+    with torch.no_grad():
+        for _ in range(max_tokens):
+            # Only use last block_size tokens
+            context = input_ids[-block_size:] if len(input_ids) > block_size else input_ids
+            tokens = torch.tensor([context], dtype=torch.long, device=device)
+
+            full_logits, _ = model(tokens)
+            last_logits = (full_logits[0, -1, :].float() / max(temperature, 0.01)).clone()
+            del full_logits
+
+            # Handle NaN/inf
+            if torch.isnan(last_logits).any() or torch.isinf(last_logits).any():
+                last_logits = torch.where(
+                    torch.isnan(last_logits) | torch.isinf(last_logits),
+                    torch.tensor(-1e9, device=last_logits.device),
+                    last_logits
+                )
+
+            probs = torch.softmax(last_logits, dim=-1)
+            probs = torch.clamp(probs, min=1e-9)
+            probs = probs / probs.sum()
+
+            next_token = torch.multinomial(probs, num_samples=1)
+            token_value = next_token.item()
+
+            del tokens, last_logits, probs, next_token
+
+            generated.append(token_value)
+            input_ids.append(token_value)
+
+            # Stop on EOS
+            if tokenizer is not None and token_value == eos_token:
+                break
+            elif tokenizer is None and len(generated) >= 2 and generated[-1] == ord('\n') and generated[-2] == ord('\n'):
+                break
+
+    return generated, ""
 
 
 def unload_model():
@@ -716,7 +898,7 @@ def handle_model_load_unload(load_clicks, unload_clicks, experiment, run, checkp
                     ], md=8),
                     dbc.Col([
                         html.Div([
-                            html.Small(f"Architecture: {result['config'].n_layer} layers × {result['config'].n_embd}D × {result['config'].n_head} heads", className="text-muted"),
+                            html.Small(_format_architecture_info(result), className="text-muted"),
                             html.Br(),
                             html.Small(f"Vocab: {result['vocab_size']:,} | Block: {result['block_size']}", className="text-muted"),
                             html.Br(),

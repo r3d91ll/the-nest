@@ -73,14 +73,39 @@ def load_metrics(run_path):
 
 
 def load_config(run_path):
-    """Load experiment config"""
+    """Load experiment config and normalize to standard format"""
     config_file = Path(run_path) / "config.json"
     if not config_file.exists():
         return {}
 
     try:
         with open(config_file) as f:
-            return json.load(f)
+            config = json.load(f)
+
+        # Normalize Atlas-style config to BDH-style for dashboard compatibility
+        if 'model_config' in config and 'model' not in config:
+            mc = config['model_config']
+            config['model'] = {
+                'n_layer': mc.get('num_layers', mc.get('n_layer', 'N/A')),
+                'n_embd': mc.get('d_model', mc.get('n_embd', 'N/A')),
+                'n_head': mc.get('attention', {}).get('num_heads', mc.get('n_head', 'N/A')),
+                'vocab_size': mc.get('vocab_size', 'N/A'),
+                'dropout': mc.get('dropout', 'N/A'),
+            }
+
+        if 'training_config' in config:
+            tc = config['training_config']
+            config['batch_size'] = tc.get('batch_size', config.get('batch_size', 'N/A'))
+            config['block_size'] = tc.get('seq_length', config.get('block_size', 'N/A'))
+            config['learning_rate'] = tc.get('learning_rate', config.get('learning_rate', 'N/A'))
+            config['max_iters'] = tc.get('max_steps', config.get('max_iters', 'N/A'))
+            config['device'] = tc.get('device', config.get('device', 'N/A'))
+
+        if 'data_config' in config:
+            dc = config['data_config']
+            config['dataset_path'] = dc.get('tokenized_path', config.get('dataset_path', 'N/A'))
+
+        return config
     except (json.JSONDecodeError, OSError) as e:
         print(f"Warning: Could not load config from {config_file}: {e}")
         return {}
@@ -696,7 +721,14 @@ def update_header(search):
         n_layer = m.get('n_layer', '?')
         n_embd = m.get('n_embd', '?')
         n_head = m.get('n_head', '?')
-        model_info = f"{n_layer} iterations × {n_embd}D × {n_head} heads"
+        model_info = f"{n_layer} layers × {n_embd}D × {n_head} heads"
+        # Add param count if available
+        if 'num_params' in config:
+            params = config['num_params']
+            if params > 1_000_000:
+                model_info += f" ({params/1_000_000:.1f}M params)"
+            else:
+                model_info += f" ({params:,} params)"
 
     # Build run info badge
     if latest_run:
